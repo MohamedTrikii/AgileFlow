@@ -18,5 +18,30 @@ AgileFlow is an Agile project management application: product backlog (epic → 
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commits, PRs and the Definition of Ready / Done.
 
-## How to run
-Setup instructions arrive with the backend, frontend and Docker Compose (TS-02, TS-03, TS-04).
+## Run with Docker
+Requirements: Docker Desktop (or Docker Engine + Compose v2).
+
+```bash
+cp .env.example .env            # then change POSTGRES_PASSWORD
+docker compose up -d --build    # build and start postgres, backend, frontend
+docker compose ps               # all three should be "healthy"
+```
+
+| Action | Command |
+|---|---|
+| Start (no rebuild) | `docker compose up -d` |
+| Stop (keeps data) | `docker compose down` |
+| Logs | `docker compose logs -f backend` (or `frontend`, `postgres`) |
+| Rebuild one service | `docker compose up -d --build backend` |
+| Open psql | `docker compose exec postgres psql -U agileflow -d agileflow` |
+| Expose the DB on 127.0.0.1:5432 | `docker compose -f docker-compose.yml -f docker-compose.db-port.yml up -d` |
+| **Reset the database** | `docker compose down -v` — ⚠️ deletes the `postgres-data` volume, i.e. **all data** |
+
+| URL | What |
+|---|---|
+| http://localhost:4200 | Frontend (nginx; `/api` is proxied to the backend) |
+| http://localhost:8080/swagger-ui.html | Swagger UI |
+| http://localhost:8080/actuator/health | Health (with database status) |
+| `postgres:5432` | Database, internal network only (no published port) |
+
+Environment variables are documented in [.env.example](.env.example).
