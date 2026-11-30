@@ -1,0 +1,44 @@
+name: Technical task
+description: Infrastructure, tooling, refactoring or any work that is not a user story
+title: "[TS-XX] <short description>"
+labels: ["type: tech"]
+body:
+  - type: input
+    id: epic
+    attributes:
+      label: Epic
+      placeholder: "#1"
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What has to be done and why
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      value: |
+        - [ ] …
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options: [Backend, Frontend, DevOps, Docs]
+    validations:
+      required: true
+  - type: dropdown
+    id: points
+    attributes:
+      label: Story points
+      options: ["1", "2", "3", "5", "8"]

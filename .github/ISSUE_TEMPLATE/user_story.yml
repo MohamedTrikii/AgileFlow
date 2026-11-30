@@ -1,0 +1,71 @@
+name: User story
+description: A backlog item written from the user's point of view
+title: "[US-XX] As a <role>, I want <goal>"
+labels: ["type: user story"]
+body:
+  - type: input
+    id: epic
+    attributes:
+      label: Epic
+      description: Link to the parent epic issue (e.g. #4 — E4 Product backlog)
+      placeholder: "#4"
+    validations:
+      required: true
+  - type: input
+    id: feature
+    attributes:
+      label: Feature
+      placeholder: Work item hierarchy
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      value: |
+        **As a** …
+        **I want** …
+        **so that** …
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: One testable criterion per line
+      value: |
+        - [ ] …
+        - [ ] …
+    validations:
+      required: true
+  - type: dropdown
+    id: points
+    attributes:
+      label: Story points
+      description: Fibonacci — split the story if it is bigger than 8
+      options: ["1", "2", "3", "5", "8"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority (MoSCoW)
+      options: [Must, Should, Could]
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      value: |
+        - [ ] …
+  - type: checkboxes
+    id: dor
+    attributes:
+      label: Definition of Ready
+      options:
+        - label: Written as "As a… I want… so that…" under a feature
+        - label: Acceptance criteria are testable
+        - label: Estimated (1, 2, 3, 5, 8)
+        - label: Dependencies known
+        - label: Assignee chosen
