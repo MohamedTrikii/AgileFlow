@@ -134,3 +134,25 @@ common/                  → cross-cutting: config, error handling, security
 - Every page that loads data has the three states: **loading**, **error (message + Retry)**, **empty (with a call to action)**.
 - Backend `fieldErrors` are shown on the matching form fields; other errors in a banner or snackbar.
 - Unreachable server (status 0) shows a clear "cannot reach the server" message.
+
+## Step 5 — Tests
+
+### What to test
+- **Completeness**: for each public operation with a rule, test the success case, every refusal case and the limit case. Example (start a sprint): load < capacity → started; load = capacity → started (limit); load > capacity → 409 with the gap; another sprint active → 409; not the team lead → 403.
+- Each **acceptance criterion** of the issue maps to at least one automated test (unit, integration or component).
+- A bug fix starts with a failing test that reproduces it.
+
+### Test pyramid
+| Level | Backend | Frontend | When |
+|---|---|---|---|
+| Unit | JUnit 5 + Mockito / AssertJ on domain and services | Vitest on services, pipes, pure functions | Every business rule |
+| Integration | `@SpringBootTest` + **Testcontainers PostgreSQL** (real Flyway migrations, never H2) | Component tests with TestBed + `HttpTestingController` | Every endpoint: success + main errors |
+| End-to-end | Manual scenario checklist on `docker compose up` (TS-08) | | Before the sprint review |
+
+### How
+- Test names describe behaviour: `startRejectsLoadAboveCapacity()`, `it('shows a 409 from the server on the key field')`.
+- Arrange / Act / Assert, one behaviour per test, no logic (`if`, loops) in tests.
+- Tests are independent: each cleans its data; no order dependency.
+- Assert observable results (HTTP status + body, saved state), not private implementation details.
+- No `@Disabled` / `.skip` merged without an issue number.
+- CI must be green before merge; a red `main` is fixed before any new work.
