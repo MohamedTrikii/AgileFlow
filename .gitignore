@@ -13,6 +13,9 @@ Thumbs.db
 # Backend
 backend/target/
 backend/.mvn/wrapper/maven-wrapper.jar.tmp
+
+# Gateway
+gateway/target/
 *.log
 
 # Frontend
