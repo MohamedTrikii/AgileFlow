@@ -78,10 +78,23 @@
         <span class="topbar-brand">Agile<strong>Flow</strong></span>
       }
       <span class="spacer"></span>
-      <div class="user" title="Sign-in arrives with US-01">
-        <span class="avatar" aria-hidden="true"><mat-icon>person</mat-icon></span>
-        <span class="user-name">Guest</span>
-      </div>
+      @if (user(); as u) {
+        <div class="user" [title]="u.email">
+          <span class="avatar" aria-hidden="true">{{ initials(u.fullName) }}</span>
+          <span class="user-name">{{ u.fullName }}</span>
+        </div>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Log out"
+          matTooltip="Log out"
+          (click)="logout()"
+        >
+          <mat-icon>logout</mat-icon>
+        </button>
+      } @else {
+        <a mat-stroked-button routerLink="/login"><mat-icon>login</mat-icon> Sign in</a>
+      }
     </header>
 
     <main class="page">
