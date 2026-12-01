@@ -1,0 +1,72 @@
+<main class="login">
+  <section class="card" aria-labelledby="login-title">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="currentColor" opacity=".16" />
+        <path
+          d="M8 21.5 14 10l4.2 8 2.3-3.7L24 21.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <span>Agile<strong>Flow</strong></span>
+    </div>
+
+    <h1 id="login-title">Sign in</h1>
+    <p class="subtitle">Use the email and password of your AgileFlow account.</p>
+
+    @if (expired()) {
+      <p class="info" role="status">
+        <mat-icon>schedule</mat-icon> Your session has expired. Please sign in again.
+      </p>
+    }
+    @if (error(); as message) {
+      <p class="error" role="alert"><mat-icon>error</mat-icon> {{ message }}</p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" formControlName="email" autocomplete="username" required />
+        @if (form.controls.email.hasError('required')) {
+          <mat-error>Email is required</mat-error>
+        } @else if (form.controls.email.hasError('email')) {
+          <mat-error>Enter a valid email</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          [type]="hidePassword() ? 'password' : 'text'"
+          formControlName="password"
+          autocomplete="current-password"
+          required
+        />
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+          (click)="hidePassword.set(!hidePassword())"
+        >
+          <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+        </button>
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>Password is required</mat-error>
+        }
+      </mat-form-field>
+
+      <button mat-flat-button type="submit" class="submit" [disabled]="submitting()">
+        @if (submitting()) {
+          <mat-spinner diameter="18" />
+        }
+        Sign in
+      </button>
+    </form>
+  </section>
+</main>
