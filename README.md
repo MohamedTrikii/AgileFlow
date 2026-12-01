@@ -13,9 +13,9 @@ AgileFlow is an Agile project management application: product backlog (epic → 
 | `.github/` | Issue and PR templates, CODEOWNERS, CI |
 
 ## Branches
-- `main` — protected, always deployable; every change arrives through a reviewed, squash-merged PR.
-- `develop` — integration branch for release preparation.
-- `feat/…`, `fix/…`, `chore/…`, `ci/…` — one branch per issue, e.g. `feat/US-05-project-crud`.
+- `main` — protected; holds the initial commit, then one merge from `develop` at the end of each sprint (Sprint 1, Sprint 2, …).
+- `develop` — integration branch: every issue branch arrives here through a reviewed PR.
+- `feat/…`, `fix/…`, `chore/…`, `ci/…` — one branch per issue, created from `develop`, e.g. `feat/US-05-project-crud`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commits, PRs and the Definition of Ready / Done.
 
