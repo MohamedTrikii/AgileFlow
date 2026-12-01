@@ -2,7 +2,7 @@
 
 ## Workflow
 1. Pick an issue from the **Sprint board** (status `To do`) that is assigned to you, and move it to `In progress`.
-2. Create a branch from `main`, named after the issue:
+2. Create a branch from `develop`, named after the issue (PRs target `develop`; `develop` goes to `main` once per sprint):
    - `feat/US-05-project-crud` — a user story or a feature
    - `fix/US-21-move-rights` — a bug fix
    - `chore/TS-04-docker-compose` — tooling, setup, docs
@@ -11,7 +11,7 @@
 4. Open **one PR per issue** with the PR template (`Closes #12`), move the card to `In review`.
 5. The lead (@MohamedTrikii) reviews. The PR is **squash-merged**, the branch deleted, the card goes to `Done`.
 
-Never push to `main` directly, never force-push a shared branch, never commit secrets (`.env` stays local).
+Never push to `main` or `develop` directly, never force-push a shared branch, never commit secrets (`.env` stays local).
 
 ## Definition of Ready
 A backlog item can enter a sprint when:
