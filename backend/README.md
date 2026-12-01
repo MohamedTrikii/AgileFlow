@@ -23,6 +23,7 @@ Needs a PostgreSQL on `localhost:5432` (database/user/password `agileflow`, or s
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/agileflow` |
 | `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | `agileflow` / `agileflow` |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` (comma-separated) |
+| `SERVER_PORT` | `8080` — use `8081` when the gateway runs locally too |
 
 ## Test
 ```bash
@@ -30,5 +31,6 @@ Needs a PostgreSQL on `localhost:5432` (database/user/password `agileflow`, or s
 ```
 
 ## URLs
+With Docker the backend has no published port: use the gateway on http://localhost:8080 (see [gateway/README.md](../gateway/README.md)). Run alone:
 - Health: http://localhost:8080/actuator/health
 - Swagger UI: http://localhost:8080/swagger-ui.html · OpenAPI: http://localhost:8080/v3/api-docs
