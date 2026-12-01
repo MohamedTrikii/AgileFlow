@@ -14,7 +14,7 @@
    Step: 2/6 Design
    ```
 4. Open **one PR per issue** with the PR template (`Closes #12`), move the card to `In review`.
-5. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with **rebase and merge** (not squash) so that every step commit stays visible on `main`; the branch is deleted and the card goes to `Done`.
+5. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with **rebase and merge** (not squash) so that every step commit stays visible on `develop`, then on `main` after the sprint merge; the branch is deleted and the card goes to `Done`.
 
 Never push to `main` or `develop` directly, never force-push a shared branch, never commit secrets (`.env` stays local).
 
