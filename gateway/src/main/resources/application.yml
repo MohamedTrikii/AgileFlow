@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: agileflow-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # X-Forwarded-* are only kept and extended when they come from a private-network proxy (nginx).
+          trusted-proxies: '10\..*|172\.(1[6-9]|2[0-9]|3[01])\..*|192\.168\..*|127\..*|0:0:0:0:0:0:0:1|::1'
+          default-filters:
+            # The gateway owns CORS: the backend must not add a second set of CORS headers.
+            - RemoveRequestHeader=Origin
+          routes:
+            - id: api
+              uri: ${BACKEND_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/**
+            - id: api-docs
+              uri: ${BACKEND_URL:http://localhost:8081}
+              predicates:
+                - Path=/swagger-ui.html,/swagger-ui/**,/v3/api-docs/**
+                - Method=GET
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 30s
+
+server:
+  port: ${SERVER_PORT:8080}
+
+agileflow:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  rate-limit:
+    login-per-minute: ${LOGIN_RATE_LIMIT:10}
+    api-per-minute: ${API_RATE_LIMIT:600}
+  security:
+    jwt:
+      # Same secret and issuer as the backend. No default: start-up fails if JWT_SECRET is missing or too short.
+      secret: ${JWT_SECRET:}
+      issuer: agileflow
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
