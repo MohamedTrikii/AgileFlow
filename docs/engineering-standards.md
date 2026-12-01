@@ -82,3 +82,26 @@ common/                  → cross-cutting: config, error handling, security
 | Opacity | `if (t < 15 && !o)` | Name the domain action: `sprint.canStart()` |
 
 **SOLID and patterns are remedies, not defaults.** Introduce Strategy, Observer, Factory, etc. only when a symptom is observed and written in the PR description. Spring Data repositories are our Repository pattern; don't wrap them in another layer "just in case".
+
+## Step 3 — Clean code
+
+### Naming
+- Intention-revealing names, in English, from the domain: `remainingHours`, not `rh`; `startSprint()`, not `process()`.
+- Booleans read as questions: `isLate()`, `canStart()`, `hasCapacityFor()`.
+- Java: `PascalCase` classes, `camelCase` methods/fields, `UPPER_SNAKE_CASE` constants. Angular: kebab-case files, `PascalCase` classes, signals named after the value (`projects`, `loading`), not `projects$Signal`.
+
+### Functions and classes
+- A function does one thing at one level of abstraction; aim for ≤ 20 lines, ≤ 3 parameters (otherwise a record / DTO).
+- No flag arguments that switch behaviour (`save(project, true)`): write two methods.
+- Prefer immutable data: Java `record` for DTOs, `final` fields, `List.copyOf`; TypeScript `readonly`.
+- Guard clauses instead of deep nesting.
+- No magic numbers or strings: named constants (`MAX_NAME_LENGTH = 120`), enums for states.
+
+### Comments and dead code
+- Comments explain **why**, never **what** the code already says. Public API (controllers, services) has a one-line Javadoc/TSDoc.
+- No commented-out code, no `System.out`, no `console.log`, no unused imports (lint fails on them). `TODO` only with an issue number: `// TODO(#42): …`.
+
+### Formatting and tooling (enforced by CI)
+- Backend: 4 spaces, max line 120, imports without wildcards. `./mvnw verify` must be green with no compiler warnings introduced.
+- Frontend: Prettier (`npm run format`), ESLint (`npm run lint`), TypeScript `strict`, no `any` (use `unknown` and narrow it).
+- `.editorconfig` at the root: UTF-8, LF line endings.
