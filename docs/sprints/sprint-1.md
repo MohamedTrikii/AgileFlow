@@ -6,14 +6,14 @@ Work reaches `develop` through reviewed PRs; `develop` is merged into `main` onc
 
 | Issue | Item | Owner | Status | PR |
 |---|---|---|---|---|
-| #10 | TS-01 Repository setup | Mohamed | In review | #54 |
-| #11 | TS-02 Spring Boot skeleton | Amina | In review | #55 |
-| #12 | TS-03 Angular skeleton | Molka | In review | #56 |
-| #13 | TS-04 Docker Compose | Mohamed | In review | #57 |
-| #14 | TS-05 GitHub Actions CI | Tasnime | In review | #58 |
-| #15 | US-01 Login with email and password (JWT) | Mohamed | In review | #60 |
-| #16 | TS-06 Edge layer: Spring Cloud Gateway | Mohamed | In review | see #16 |
-| #25 | US-10 Hierarchy rules enforced | Mohamed | In review | see #25 |
+| #10 | TS-01 Repository setup | Mohamed | In review | #63 |
+| #11 | TS-02 Spring Boot skeleton | Amina | In review | #63 |
+| #12 | TS-03 Angular skeleton | Molka | In review | #63 |
+| #13 | TS-04 Docker Compose | Mohamed | In review | #63 |
+| #14 | TS-05 GitHub Actions CI | Tasnime | In review | #63 |
+| #15 | US-01 Login with email and password (JWT) | Mohamed | In review | #63 |
+| #16 | TS-06 Edge layer: Spring Cloud Gateway | Mohamed | In review | #63 |
+| #25 | US-10 Hierarchy rules enforced | Mohamed | In review | #63 |
 | #17 | US-02 Users | Amina | To do | |
 | #18 | US-03 Teams | Amina | To do | |
 | #19 | US-04 Members & roles | Amina | To do | |
