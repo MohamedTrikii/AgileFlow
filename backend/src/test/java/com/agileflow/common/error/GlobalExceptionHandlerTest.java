@@ -1,0 +1,61 @@
+package com.agileflow.common.error;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.agileflow.identity.application.InvalidCredentialsException;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
+
+/** Pure unit test: calls the handler directly, without starting Spring. */
+class GlobalExceptionHandlerTest {
+
+    private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
+    private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/projects/42");
+
+    /** A missing resource answers 404 with status, reason, message and path, and no field errors. */
+    @Test
+    void notFoundBecomes404WithMessageAndPath() {
+        ResponseEntity<ApiError> response = handler.notFound(new NotFoundException("Project 42 not found"), request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        ApiError body = response.getBody();
+        assertThat(body.status()).isEqualTo(404);
+        assertThat(body.error()).isEqualTo("Not Found");
+        assertThat(body.message()).isEqualTo("Project 42 not found");
+        assertThat(body.path()).isEqualTo("/api/projects/42");
+        assertThat(body.fieldErrors()).isEmpty();
+    }
+
+    /** A conflict on a field (e.g. an email already used) answers 409 with exactly that field error. */
+    @Test
+    void conflictWithFieldBecomes409WithOneFieldError() {
+        ResponseEntity<ApiError> response =
+                handler.conflict(new ConflictException("email", "Email already used"), request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().fieldErrors())
+                .containsExactly(new ApiError.FieldError("email", "Email already used"));
+    }
+
+    /** A broken business rule without a field answers 400 with no field errors (not a null field). */
+    @Test
+    void businessRuleWithoutFieldHasNoFieldErrors() {
+        ResponseEntity<ApiError> response =
+                handler.businessRule(new BusinessRuleException(null, "Sprint is closed"), request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().fieldErrors()).isEmpty();
+    }
+
+    /** A refused login always answers 401 with the same message: it never reveals whether the email exists. */
+    @Test
+    void invalidCredentialsAlwaysUsesTheSameMessage() {
+        ResponseEntity<ApiError> response =
+                handler.invalidCredentials(new InvalidCredentialsException(), request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getBody().message()).isEqualTo(InvalidCredentialsException.MESSAGE);
+    }
+}

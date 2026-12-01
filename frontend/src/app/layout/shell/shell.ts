@@ -7,6 +7,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { NAV_ITEMS } from './nav-items';
 
 /** App layout: collapsible sidebar on desktop, drawer on mobile, header, routed content. */
@@ -26,7 +27,10 @@ import { NAV_ITEMS } from './nav-items';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Shell {
+  private readonly auth = inject(AuthService);
+
   protected readonly navItems = NAV_ITEMS;
+  protected readonly user = this.auth.user;
 
   protected readonly isMobile = toSignal(
     inject(BreakpointObserver)
@@ -53,5 +57,19 @@ export class Shell {
 
   protected closeDrawer(): void {
     this.drawerOpen.set(false);
+  }
+
+  protected logout(): void {
+    this.auth.logout();
+  }
+
+  /** "Mohamed Triki" → "MT". */
+  protected initials(fullName: string): string {
+    return fullName
+      .split(/s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('');
   }
 }
