@@ -105,3 +105,32 @@ common/                  → cross-cutting: config, error handling, security
 - Backend: 4 spaces, max line 120, imports without wildcards. `./mvnw verify` must be green with no compiler warnings introduced.
 - Frontend: Prettier (`npm run format`), ESLint (`npm run lint`), TypeScript `strict`, no `any` (use `unknown` and narrow it).
 - `.editorconfig` at the root: UTF-8, LF line endings.
+
+## Step 4 — Errors
+
+### Backend contract
+- Every error response has the same JSON body (`ApiError`): `timestamp, status, error, message, path, fieldErrors[]`, produced only by `GlobalExceptionHandler`.
+- Status codes:
+
+| Case | Status | Exception |
+|---|---|---|
+| Bean Validation on the request body | 400 + `fieldErrors` | `MethodArgumentNotValidException` |
+| Business rule broken by the input | 400 (field when known) | `BusinessRuleException` |
+| Not authenticated / not allowed | 401 / 403 | Spring Security |
+| Resource not found | 404 | `NotFoundException` |
+| State conflict (duplicate key, rule on the current state: sprint already active, item Done) | 409 | `ConflictException` |
+| Anything unexpected | 500, generic message | logged with stack trace |
+
+- Messages are written for the user ("A project with key AGF already exists"), never a stack trace, SQL or class name.
+- Throw domain exceptions from the domain/application layer; controllers don't contain `try/catch`.
+- Never swallow an exception (`catch (Exception e) {}`); either handle it meaningfully or let it propagate.
+- Validate at the boundary (DTO annotations) **and** enforce invariants in the domain; the database constraints (`NOT NULL`, `UNIQUE`, `CHECK`, `FK`) are the last line of defence.
+
+### Logging
+- SLF4J only. `ERROR` = unexpected failure (with stack trace, once, in the handler); `WARN` = handled anomaly; `INFO` = business events (sprint started); `DEBUG` = diagnostics.
+- Never log passwords, tokens, full request bodies with personal data, or secrets.
+
+### Frontend
+- Every page that loads data has the three states: **loading**, **error (message + Retry)**, **empty (with a call to action)**.
+- Backend `fieldErrors` are shown on the matching form fields; other errors in a banner or snackbar.
+- Unreachable server (status 0) shows a clear "cannot reach the server" message.
