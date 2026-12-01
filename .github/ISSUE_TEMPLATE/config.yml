@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: AgileFlow — Scrum board
+    url: https://github.com/MohamedTrikii/AgileFlow/issues
+    about: Check the existing backlog before opening a new issue.
