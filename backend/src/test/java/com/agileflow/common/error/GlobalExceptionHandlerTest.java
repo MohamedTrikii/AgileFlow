@@ -2,6 +2,7 @@ package com.agileflow.common.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.agileflow.backlog.domain.HierarchyViolationException;
 import com.agileflow.identity.application.InvalidCredentialsException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -57,5 +58,17 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(response.getBody().message()).isEqualTo(InvalidCredentialsException.MESSAGE);
+    }
+
+    /** A work item under the wrong parent type answers 400 on the parentId field (US-10). */
+    @Test
+    void hierarchyViolationBecomes400OnParentId() {
+        String message = "A feature must be placed under an epic, not under a feature";
+        ResponseEntity<ApiError> response =
+                handler.businessRule(new HierarchyViolationException(message), request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().message()).isEqualTo(message);
+        assertThat(response.getBody().fieldErrors()).containsExactly(new ApiError.FieldError("parentId", message));
     }
 }
