@@ -31,9 +31,9 @@ class AgileFlowApplicationTests {
     }
 
     @Test
-    void unknownApiPathReturnsJsonError() {
+    void apiWithoutTokenIsRejectedWithJson401() {
         ResponseEntity<String> res = http.getForEntity("/api/does-not-exist", String.class);
-        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(res.getBody()).contains("\"status\":404").contains("\"path\":\"/api/does-not-exist\"");
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(res.getBody()).contains("\"status\":401").contains("\"path\":\"/api/does-not-exist\"");
     }
 }

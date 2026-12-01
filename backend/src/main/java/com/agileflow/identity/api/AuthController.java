@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -27,6 +28,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @SecurityRequirements // public: no token needed
     @Operation(summary = "Log in with email and password", description = "Returns a JWT valid for `expiresIn` seconds.")
     @ApiResponse(responseCode = "200", description = "Signed in")
     @ApiResponse(responseCode = "400", description = "Missing or malformed fields", content = @Content(schema = @Schema(implementation = ApiError.class)))
