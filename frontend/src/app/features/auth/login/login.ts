@@ -5,7 +5,9 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { errorMessage } from '../../../core/api/api-error';
 import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
@@ -55,7 +57,10 @@ export class Login {
     this.submitting.set(true);
     this.auth.login(email.trim(), password).subscribe({
       next: () => void this.router.navigateByUrl(this.safeReturnUrl()),
-      error: () => this.submitting.set(false),
+      error: (err: unknown) => {
+        this.submitting.set(false);
+        this.error.set(loginErrorMessage(err));
+      },
     });
   }
 
@@ -64,4 +69,12 @@ export class Login {
     const url = this.returnUrl();
     return url && url.startsWith('/') && !url.startsWith('//') ? url : '/';
   }
+}
+
+/** 401 gets one fixed message whatever the cause; other failures use the generic mapping. */
+export function loginErrorMessage(err: unknown): string {
+  if (err instanceof HttpErrorResponse && err.status === 401) {
+    return 'Invalid email or password.';
+  }
+  return errorMessage(err);
 }

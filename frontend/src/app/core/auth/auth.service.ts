@@ -47,10 +47,14 @@ export class AuthService {
     void this.router.navigate(['/login']);
   }
 
-  /** Session rejected by the API (expired, revoked): sign in again and come back here. */
-  sessionExpired(returnUrl: string): void {
+  /**
+   * The API refused the call (no session, or the token expired or was revoked):
+   * sign in again, then come back to `returnUrl`.
+   */
+  requireLogin(returnUrl: string, options: { expired: boolean }): void {
     this.clear();
-    void this.router.navigate(['/login'], { queryParams: { returnUrl, expired: 1 } });
+    const queryParams = options.expired ? { returnUrl, expired: 1 } : { returnUrl };
+    void this.router.navigate(['/login'], { queryParams });
   }
 
   private store(session: Session): void {
