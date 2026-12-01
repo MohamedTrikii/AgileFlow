@@ -209,7 +209,7 @@ Step: 2/6 Design
 | 6/6 Security | authorisation checks, validation limits, secrets, headers |
 
   A commit that does not fit one step is too big: split it.
-- Small commits that each build; the PR is squash-merged by the lead.
+- Small commits that each build; the PR is merged by the lead with rebase and merge, so the step commits stay on `main`.
 - The reviewer checks, in order: acceptance criteria → tests → design (measures and symptoms) → errors → security → clean code. A review comment names the symptom and the evidence, not the person.
 
 ## Definition of Done
@@ -221,4 +221,4 @@ An item is Done when:
 - [ ] errors follow the `ApiError` contract; the UI has loading / error / empty states;
 - [ ] the security checklist (step 6) is respected for the code touched;
 - [ ] Swagger is updated for any API change;
-- [ ] the PR was reviewed and approved by the lead, squash-merged, the issue closed and the card in Done.
+- [ ] the PR was reviewed and approved by the lead, rebase-merged, the issue closed and the card in Done.
