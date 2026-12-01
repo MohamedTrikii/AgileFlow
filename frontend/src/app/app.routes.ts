@@ -3,6 +3,11 @@ import { Shell } from './layout/shell/shell';
 
 export const routes: Routes = [
   {
+    path: 'login',
+    title: 'Sign in · AgileFlow',
+    loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
+  },
+  {
     path: '',
     component: Shell,
     children: [
