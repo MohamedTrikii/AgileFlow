@@ -39,3 +39,46 @@ Follow the loop **Analyse → Specify → Implement → Evaluate → Refine**.
 5. **Refine**: if the spec was wrong, update the issue first, then the code.
 
 **AI-assisted code** follows the same gate: give the tool the issue and its acceptance criteria as context, and review everything it produces against them, beyond the happy path (missing cases, rules, security, unwanted assumptions). Code that "seems to work" is not validated code. The author is responsible for every line of their PR.
+
+## Step 2 — Design (OOA / OOD)
+
+### Domain first
+- Use the **domain vocabulary** from the backlog in class, method and endpoint names (`Project`, `Planning`, `Sprint`, `WorkItem`, `markReady()`, `start()`).
+- **Who knows, who decides, who acts**: a business rule lives in the object that holds the information it needs. Invariants are enforced by the entity or the domain service that owns them, never only in the controller or only in the frontend.
+  - Example: "end date ≥ start date", "a Done item cannot change", "load ≤ capacity to start a sprint" belong to `Project`, `WorkItem`, `Sprint`.
+- **One rule, one place** (single source of truth). The frontend may repeat a validation for user comfort, but the backend is the authority; constants such as limits and patterns are defined once per side.
+
+### Layers and dependencies
+```
+<feature>/api            → controller + DTOs (HTTP only: no business rule)
+<feature>/application    → use cases, transactions, mapping entity ↔ DTO
+<feature>/domain         → entities, enums, invariants, domain operations
+<feature>/infrastructure → Spring Data repositories, external adapters
+common/                  → cross-cutting: config, error handling, security
+```
+- Dependencies point **inwards**: `api → application → domain`; `infrastructure` implements what `application` needs. The domain never imports Spring MVC or a DTO.
+- Entities never leave the application layer; the API speaks DTOs only.
+- Features don't reach into another feature's repository; they call its service.
+- Frontend: `core/` (API, auth, interceptors), `shared/` (reusable UI), `features/<feature>/` (pages, services, models). A component doesn't call `HttpClient` directly; it goes through a feature service.
+
+### Measure the design (the 5 measures)
+| Measure | Question to ask in review |
+|---|---|
+| Cohesion | Does this class have one clear reason to change? |
+| Coupling | If I change a table column, how many files change? (Target: entity, migration, mapping.) |
+| Sufficiency | Can the design run every scenario of the story? |
+| Completeness | Does each public operation handle all its announced results (success, refusal, limit)? |
+| Primitiveness | Does each operation do one domain action, without unrelated side effects? |
+
+### Symptoms → remedy (diagnose before treating)
+| Symptom | Evidence in review | Remedy |
+|---|---|---|
+| Rigidity | A small change touches many files | Move the rule to one owner (SRP) |
+| Fragility | A local change breaks a distant test | Separate responsibilities; test observable results |
+| Immobility | Reusing a rule drags in controllers or JDBC | Depend on an abstraction (DIP / Repository) |
+| Viscosity | The clean path is longer than the hack | Make the extension point easy (OCP) |
+| Needless complexity | Interfaces, factories, plug-ins with a single use | Delete them: smallest design that meets today's need |
+| Needless repetition | Same constant or condition in several places | Centralise the rule |
+| Opacity | `if (t < 15 && !o)` | Name the domain action: `sprint.canStart()` |
+
+**SOLID and patterns are remedies, not defaults.** Introduce Strategy, Observer, Factory, etc. only when a symptom is observed and written in the PR description. Spring Data repositories are our Repository pattern; don't wrap them in another layer "just in case".
