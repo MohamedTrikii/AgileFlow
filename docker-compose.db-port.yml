@@ -1,0 +1,6 @@
+# Optional: expose PostgreSQL on 127.0.0.1 only, for local tools (psql, DBeaver, IntelliJ).
+# docker compose -f docker-compose.yml -f docker-compose.db-port.yml up -d
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_LOCAL_PORT:-5432}:5432"
