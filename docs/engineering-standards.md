@@ -156,3 +156,69 @@ common/                  → cross-cutting: config, error handling, security
 - Assert observable results (HTTP status + body, saved state), not private implementation details.
 - No `@Disabled` / `.skip` merged without an issue number.
 - CI must be green before merge; a red `main` is fixed before any new work.
+
+## Step 6 — Security
+
+Security is part of the MVP (course: "an MVP cannot neglect security"). It's checked in every review.
+
+### Secrets and configuration
+- No secret in Git: passwords, JWT keys and tokens come from environment variables (`.env`, never committed; `.env.example` has placeholders only).
+- Different secrets per environment; the JWT signing key is ≥ 256 bits and random.
+
+### Authentication and authorisation (US-01, TS-06, US-06)
+- Passwords hashed with **BCrypt** (never stored or logged in clear); login errors don't reveal whether the email exists.
+- JWT: short lifetime, signature and expiry verified on every request; only `/api/auth/login`, health and API docs are public.
+- **Authorisation is enforced on the server** for every endpoint (system role and project role: PO, team lead, assignee…). Hiding a button in Angular is UX, not security.
+- Check ownership/membership on every resource access (no access to another team's project by changing an id in the URL).
+
+### Input and data
+- All input validated server-side (Bean Validation + domain rules); size limits on every text field.
+- Database access only through JPA / parameterised queries; never build SQL or JPQL by concatenating user input.
+- DTOs whitelist the writable fields (no mass assignment of `id`, `status`, `teamId`… unless allowed).
+- Responses never expose entities, password hashes, internal ids of other tenants or stack traces.
+
+### Web
+- CORS limited to the configured origins (`CORS_ALLOWED_ORIGINS`), never `*` with credentials.
+- Angular: no `innerHTML` / `bypassSecurityTrust*` with user data (XSS); tokens are attached by an interceptor, only to our API.
+- PostgreSQL is not published outside the Docker network; containers run as a non-root user.
+- Rate limiting on login (TS-06).
+
+### Dependencies
+- Use maintained versions (Spring Boot, Angular, images); update when a vulnerability is announced. `npm audit` / dependency alerts are looked at during each sprint.
+
+## Git, commits and review
+
+- Branches `feat/US-xx-…`, `fix/…`, `chore/…`, `ci/…`; Conventional Commits with the issue number.
+- **Every commit names its step** in the subject and in a `Step:` trailer, and the commits of an issue follow the step order (1 → 6):
+
+```
+feat(sprint): add Sprint.start() with capacity rule — step 2 design (#33)
+
+The sprint owns the rule: load must be <= capacity and no other sprint active.
+
+Step: 2/6 Design
+```
+
+| Step | Typical commits |
+|---|---|
+| 1/6 Agile & specification | acceptance criteria clarified in the issue or docs, Flyway migration of the agreed data |
+| 2/6 Design | entities, invariants, domain operations, service boundaries |
+| 3/6 Clean code | controllers, DTOs, pages, refactoring, naming |
+| 4/6 Errors | exceptions, error mapping, loading / error / empty states |
+| 5/6 Tests | unit, integration, component tests |
+| 6/6 Security | authorisation checks, validation limits, secrets, headers |
+
+  A commit that does not fit one step is too big: split it.
+- Small commits that each build; the PR is squash-merged by the lead.
+- The reviewer checks, in order: acceptance criteria → tests → design (measures and symptoms) → errors → security → clean code. A review comment names the symptom and the evidence, not the person.
+
+## Definition of Done
+
+An item is Done when:
+- [ ] every acceptance criterion is met and verified on `docker compose up`;
+- [ ] each criterion has an automated test, including refusal and limit cases;
+- [ ] CI is green (build, lint, format, tests, Docker build);
+- [ ] errors follow the `ApiError` contract; the UI has loading / error / empty states;
+- [ ] the security checklist (step 6) is respected for the code touched;
+- [ ] Swagger is updated for any API change;
+- [ ] the PR was reviewed and approved by the lead, squash-merged, the issue closed and the card in Done.
