@@ -66,6 +66,24 @@ public class AppUser {
         return active;
     }
 
+    public boolean isAdmin() {
+        return role == SystemRole.ADMIN;
+    }
+
+    public void updateProfile(String email, String fullName, SystemRole role) {
+        this.email = normalizeEmail(email);
+        this.fullName = Objects.requireNonNull(fullName, "fullName").trim();
+        this.role = Objects.requireNonNull(role, "role");
+    }
+
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+    }
+
+    public void activate() {
+        this.active = true;
+    }
+
     public void deactivate() {
         this.active = false;
     }
@@ -103,5 +121,13 @@ public class AppUser {
 
     public boolean isActive() {
         return active;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
     }
 }

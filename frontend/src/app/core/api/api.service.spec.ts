@@ -37,9 +37,13 @@ describe('ApiService', () => {
   it('uses the right HTTP verb for writes', () => {
     api.post('/projects', { name: 'A' }).subscribe();
     api.put('/projects/1', { name: 'B' }).subscribe();
+    api.patch('/projects/1/activate').subscribe();
     api.delete('/projects/1').subscribe();
     expect(http.expectOne({ method: 'POST' }).request.body).toEqual({ name: 'A' });
     expect(http.expectOne({ method: 'PUT' }).request.url).toBe(`${environment.apiUrl}/projects/1`);
+    expect(http.expectOne({ method: 'PATCH' }).request.url).toBe(
+      `${environment.apiUrl}/projects/1/activate`,
+    );
     http.expectOne({ method: 'DELETE' }).flush(null);
   });
 });
