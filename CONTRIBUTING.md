@@ -17,13 +17,15 @@ molka   ─┼─► develop ──(end of sprint)──► main
 tasnime ─┘
 ```
 
-- There are no per-issue branches: all of a member's issues are committed on their own branch, the issue number in every commit.
-- Only member branches are merged into `develop`, through a reviewed PR (`amina → develop`).
+- Only member branches exist on GitHub. Each finished task is merged into the member's branch with its name and number (`US-03 Teams (#18)`).
+- At the end of the sprint, each member opens one reviewed PR from their branch into `develop` (`amina → develop`).
 - `develop` is merged into `main` once, at the end of each sprint.
+
+Step-by-step guide for the team (in French, with every git command): **[docs/guide-branches-equipe.md](docs/guide-branches-equipe.md)**.
 
 ## Workflow
 1. Pick an issue from the **Sprint board** (status `To do`) that is assigned to you, and move it to `In progress` only when you start coding it.
-2. Update your branch from `develop` (`git pull origin develop`), then commit on it.
+2. Update your branch from `develop` (`git pull origin develop`), then create a local task branch from it (`git switch -c US-03-teams`). Task branches stay local and are never pushed.
 3. Work through the **six steps in order** (see [engineering standards](docs/engineering-standards.md)): 1 Agile & specification → 2 Design → 3 Clean code → 4 Errors → 5 Tests → 6 Security.
    Each commit uses [Conventional Commits](https://www.conventionalcommits.org/), the issue number, and names its step in the subject and in a `Step:` trailer:
    ```
@@ -31,8 +33,15 @@ tasnime ─┘
 
    Step: 2/6 Design
    ```
-4. Open a PR **from your branch into `develop`** with the PR template, listing the issues it closes (`Closes #17, Closes #18`), and move those cards to `In review`. A card goes to `In review` only when a PR containing its code is open.
-5. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with a **merge commit** so every step commit stays visible on `develop`, then on `main`; the cards go to `Done`. The member branch is kept for the next issues.
+4. When the task is finished, merge it into your branch with its name and number, push, and move the card to `In review`:
+   ```
+   git switch amina
+   git merge --no-ff US-03-teams -m "US-03 Teams (#18)"
+   git branch -d US-03-teams
+   git push
+   ```
+5. At the end of the sprint, open **one PR from your branch into `develop`** with the PR template, one `Closes #…` line per task.
+6. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with a **merge commit** so every step commit stays visible on `develop`, then on `main`; the cards go to `Done`. The member branch is kept for the next sprint.
 
 Never push to `main` or `develop` directly, never push to another member's branch, never force-push a shared branch, never commit secrets (`.env` stays local).
 
