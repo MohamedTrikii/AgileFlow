@@ -20,4 +20,4 @@ Closes #
 - [ ] **6. Security**: server-side validation and authorisation; no secret committed; nothing sensitive logged or returned
 - [ ] Every commit follows Conventional Commits, references the issue and has its `Step: n/6` trailer
 - [ ] Swagger updated (if the API changed)
-- [ ] Reviewed and approved by the lead (@MohamedTrikii)
+- [ ] Reviewed and approved by another member (never the author)

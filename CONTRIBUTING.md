@@ -18,7 +18,7 @@ tasnime ─┘
 ```
 
 - Only member branches exist on GitHub. Each finished task is merged into the member's branch with its name and number (`US-03 Teams (#18)`).
-- At the end of the sprint, each member opens one reviewed PR from their branch into `develop` (`amina → develop`).
+- As soon as a task is finished, the member opens a PR from their branch into `develop` (`amina → develop`); several finished tasks may share one PR (max 3, reviewable in under 30 minutes).
 - `develop` is merged into `main` once, at the end of each sprint.
 
 Step-by-step guide for the team (in French, with every git command): **[docs/guide-branches-equipe.md](docs/guide-branches-equipe.md)**.
@@ -33,15 +33,15 @@ Step-by-step guide for the team (in French, with every git command): **[docs/gui
 
    Step: 2/6 Design
    ```
-4. When the task is finished, merge it into your branch with its name and number, push, and move the card to `In review`:
+4. When the task is finished, merge it into your branch with its name and number, and push (the card moves to `In review` only once its PR is open):
    ```
    git switch amina
    git merge --no-ff US-03-teams -m "US-03 Teams (#18)"
    git branch -d US-03-teams
    git push
    ```
-5. At the end of the sprint, open **one PR from your branch into `develop`** with the PR template, one `Closes #…` line per task.
-6. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with a **merge commit** so every step commit stays visible on `develop`, then on `main`; the cards go to `Done`. The member branch is kept for the next sprint.
+5. As soon as the task is finished, open **a PR from your branch into `develop`** with the PR template, one `Closes #…` line per task, and another member as reviewer. Group several tasks only if they are all finished, done the same day or related, and the PR stays under 30 minutes of review (max 3 tasks). One open PR per member at a time.
+6. **Another member** (never the author) reviews the steps in the same order and merges with a **merge commit**, so every step commit stays visible on `develop`, then on `main`; the cards go to `Done`. The member branch is kept. `develop → main` is merged once per sprint, after the Sprint Review, with the approval of @MohamedTrikii (code owner of `main`).
 
 Never push to `main` or `develop` directly, never push to another member's branch, never force-push a shared branch, never commit secrets (`.env` stays local).
 

@@ -22,7 +22,7 @@ Work on an issue follows this order, and **every commit says which step it belon
 | Rule | In practice |
 |---|---|
 | Deliver working increments | Each sprint ends with something that runs on `docker compose up` and is demoed at the review. No "almost done" branches carried over silently. |
-| Small batches | Small commits, the issue number in each; one local task branch per issue, merged into the member branch as soon as the task is done. One PR per member into `develop` at the end of the sprint. |
+| Small batches | Small commits, the issue number in each; one local task branch per issue, merged into the member branch when done, then a PR into `develop` right away (max 3 finished tasks per PR, reviewable in under 30 minutes). |
 | Feedback early | Open the PR as soon as one acceptance criterion works (draft PR), not at the end of the sprint. |
 | Planning is continuous | The plan may change at Planning / Review; the backlog order (by value) is the reference, not the original list. |
 | MVP ≠ low quality | R1 is a production release: security, data integrity, error handling and tests are never cut to save time. Cut **scope**, not quality. |
@@ -209,7 +209,7 @@ Step: 2/6 Design
 | 6/6 Security | authorisation checks, validation limits, secrets, headers |
 
   A commit that does not fit one step is too big: split it.
-- Small commits that each build; the PR is merged by the lead with a merge commit, so the step commits stay on `develop` and `main`.
+- Small commits that each build; the PR is merged by the reviewer (another member, never the author) with a merge commit, so the step commits stay on `develop` and `main`.
 - The reviewer checks, in order: acceptance criteria → tests → design (measures and symptoms) → errors → security → clean code. A review comment names the symptom and the evidence, not the person.
 
 ## Definition of Done
@@ -221,4 +221,4 @@ An item is Done when:
 - [ ] errors follow the `ApiError` contract; the UI has loading / error / empty states;
 - [ ] the security checklist (step 6) is respected for the code touched;
 - [ ] Swagger is updated for any API change;
-- [ ] the PR was reviewed and approved by the lead, merged into `develop`, the issue closed and the card in Done.
+- [ ] the PR was reviewed and approved by another member, merged into `develop`, the issue closed and the card in Done.
