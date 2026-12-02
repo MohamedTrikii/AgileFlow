@@ -13,5 +13,6 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Backlog', icon: 'format_list_bulleted', route: '/backlog', enabled: false },
   { label: 'Sprints', icon: 'directions_run', route: '/sprints', enabled: false },
   { label: 'Board', icon: 'view_kanban', route: '/board', enabled: false },
-  { label: 'Teams', icon: 'groups', route: '/teams', enabled: false },
+  { label: 'Teams', icon: 'groups', route: '/teams', enabled: true },
+  { label: 'Users', icon: 'manage_accounts', route: '/users', enabled: true },
 ];
