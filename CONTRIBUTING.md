@@ -2,7 +2,8 @@
 
 ## Workflow
 1. Pick an issue from the **Sprint board** (status `To do`) that is assigned to you, and move it to `In progress`.
-2. Create a branch from `develop`, named after the issue (PRs target `develop`; `develop` goes to `main` once per sprint):
+2. Each member works on **their own branch** (`mohamed`, `amina`, …), created from `develop`. Only member branches are merged into `develop`; `develop` goes to `main` once per sprint.
+   For each issue, create a branch **from your member branch**, named after the issue (its PR targets your member branch, never `develop`):
    - `feat/US-05-project-crud` — a user story or a feature
    - `fix/US-21-move-rights` — a bug fix
    - `chore/TS-04-docker-compose` — tooling, setup, docs
@@ -13,10 +14,18 @@
 
    Step: 2/6 Design
    ```
-4. Open **one PR per issue** with the PR template (`Closes #12`), move the card to `In review`.
-5. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with **rebase and merge** (not squash) so that every step commit stays visible on `develop`, then on `main` after the sprint merge; the branch is deleted and the card goes to `Done`.
+4. Open **one PR per issue into your member branch** with the PR template (`Closes #12`), move the card to `In review`.
+5. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with **rebase and merge** (not squash) so that every step commit stays visible on the member branch, then on `develop` and `main`; the issue branch is deleted and the card goes to `Done`.
+6. When your issues are done, open **one PR from your member branch into `develop`** (e.g. `mohamed → develop`). It is the only kind of PR that targets `develop`.
 
-Never push to `main` or `develop` directly, never force-push a shared branch, never commit secrets (`.env` stays local).
+```
+feat/US-05-project-crud ─┐
+fix/US-21-move-rights   ─┼─► mohamed ─┐
+chore/TS-04-docker      ─┘            ├─► develop ──(end of sprint)──► main
+feat/US-02-users        ───► amina  ──┘
+```
+
+Never push to `main` or `develop` directly, never open an issue PR into `develop`, never force-push a shared branch, never commit secrets (`.env` stays local).
 
 ## Definition of Ready
 A backlog item can enter a sprint when:

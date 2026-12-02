@@ -188,7 +188,7 @@ Security is part of the MVP (course: "an MVP cannot neglect security"). It's che
 
 ## Git, commits and review
 
-- Branches `feat/US-xx-…`, `fix/…`, `chore/…`, `ci/…`; Conventional Commits with the issue number.
+- Branches `feat/US-xx-…`, `fix/…`, `chore/…`, `ci/…`, created from the member branch (`mohamed`, `amina`, …) and merged back into it; only member branches are merged into `develop`. Conventional Commits with the issue number.
 - **Every commit names its step** in the subject and in a `Step:` trailer, and the commits of an issue follow the step order (1 → 6):
 
 ```
