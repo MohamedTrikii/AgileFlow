@@ -1,11 +1,29 @@
 # Contributing to AgileFlow
 
+## Branches
+Each member works on **one branch named after them**, created from `develop`:
+
+| Member | Branch |
+|---|---|
+| @MohamedTrikii | `mohamed` |
+| @aminakallel | `amina` |
+| @MolkaBoukhris1 | `molka` |
+| @Tasnimekammoun | `tasnime` |
+
+```
+mohamed ─┐
+amina   ─┤
+molka   ─┼─► develop ──(end of sprint)──► main
+tasnime ─┘
+```
+
+- There are no per-issue branches: all of a member's issues are committed on their own branch, the issue number in every commit.
+- Only member branches are merged into `develop`, through a reviewed PR (`amina → develop`).
+- `develop` is merged into `main` once, at the end of each sprint.
+
 ## Workflow
-1. Pick an issue from the **Sprint board** (status `To do`) that is assigned to you, and move it to `In progress`.
-2. Create a branch from `develop`, named after the issue (PRs target `develop`; `develop` goes to `main` once per sprint):
-   - `feat/US-05-project-crud` — a user story or a feature
-   - `fix/US-21-move-rights` — a bug fix
-   - `chore/TS-04-docker-compose` — tooling, setup, docs
+1. Pick an issue from the **Sprint board** (status `To do`) that is assigned to you, and move it to `In progress` only when you start coding it.
+2. Update your branch from `develop` (`git pull origin develop`), then commit on it.
 3. Work through the **six steps in order** (see [engineering standards](docs/engineering-standards.md)): 1 Agile & specification → 2 Design → 3 Clean code → 4 Errors → 5 Tests → 6 Security.
    Each commit uses [Conventional Commits](https://www.conventionalcommits.org/), the issue number, and names its step in the subject and in a `Step:` trailer:
    ```
@@ -13,10 +31,10 @@
 
    Step: 2/6 Design
    ```
-4. Open **one PR per issue** with the PR template (`Closes #12`), move the card to `In review`.
-5. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with **rebase and merge** (not squash) so that every step commit stays visible on `develop`, then on `main` after the sprint merge; the branch is deleted and the card goes to `Done`.
+4. Open a PR **from your branch into `develop`** with the PR template, listing the issues it closes (`Closes #17, Closes #18`), and move those cards to `In review`. A card goes to `In review` only when a PR containing its code is open.
+5. The lead (@MohamedTrikii) reviews the steps in the same order. The PR is merged with a **merge commit** so every step commit stays visible on `develop`, then on `main`; the cards go to `Done`. The member branch is kept for the next issues.
 
-Never push to `main` or `develop` directly, never force-push a shared branch, never commit secrets (`.env` stays local).
+Never push to `main` or `develop` directly, never push to another member's branch, never force-push a shared branch, never commit secrets (`.env` stays local).
 
 ## Definition of Ready
 A backlog item can enter a sprint when:

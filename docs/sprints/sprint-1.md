@@ -2,7 +2,7 @@
 
 **Sprint goal:** foundations, login + API gateway, users, teams & projects, backlog hierarchy.
 
-Work reaches `develop` through reviewed PRs; `develop` is merged into `main` once, at the end of the sprint.
+Each member commits on their own branch (`mohamed`, `amina`, `molka`, `tasnime`); only member branches reach `develop`, through reviewed PRs; `develop` is merged into `main` once, at the end of the sprint.
 
 | Issue | Item | Owner | Status | PR |
 |---|---|---|---|---|

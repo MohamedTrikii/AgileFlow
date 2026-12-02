@@ -22,7 +22,7 @@ Work on an issue follows this order, and **every commit says which step it belon
 | Rule | In practice |
 |---|---|
 | Deliver working increments | Each sprint ends with something that runs on `docker compose up` and is demoed at the review. No "almost done" branches carried over silently. |
-| Small batches | One issue = one branch = one PR. A PR should be reviewable in under 30 minutes; split it otherwise. |
+| Small batches | Small commits, one issue per commit, the issue number in each. Open the PR into `develop` as soon as an issue is finished, so it stays reviewable in under 30 minutes. |
 | Feedback early | Open the PR as soon as one acceptance criterion works (draft PR), not at the end of the sprint. |
 | Planning is continuous | The plan may change at Planning / Review; the backlog order (by value) is the reference, not the original list. |
 | MVP ≠ low quality | R1 is a production release: security, data integrity, error handling and tests are never cut to save time. Cut **scope**, not quality. |
@@ -188,7 +188,7 @@ Security is part of the MVP (course: "an MVP cannot neglect security"). It's che
 
 ## Git, commits and review
 
-- Branches `feat/US-xx-…`, `fix/…`, `chore/…`, `ci/…`; Conventional Commits with the issue number.
+- One branch per member (`mohamed`, `amina`, `molka`, `tasnime`); only member branches are merged into `develop`. Conventional Commits with the issue number.
 - **Every commit names its step** in the subject and in a `Step:` trailer, and the commits of an issue follow the step order (1 → 6):
 
 ```
@@ -209,7 +209,7 @@ Step: 2/6 Design
 | 6/6 Security | authorisation checks, validation limits, secrets, headers |
 
   A commit that does not fit one step is too big: split it.
-- Small commits that each build; the PR is merged by the lead with rebase and merge, so the step commits stay on `main`.
+- Small commits that each build; the PR is merged by the lead with a merge commit, so the step commits stay on `develop` and `main`.
 - The reviewer checks, in order: acceptance criteria → tests → design (measures and symptoms) → errors → security → clean code. A review comment names the symptom and the evidence, not the person.
 
 ## Definition of Done
@@ -221,4 +221,4 @@ An item is Done when:
 - [ ] errors follow the `ApiError` contract; the UI has loading / error / empty states;
 - [ ] the security checklist (step 6) is respected for the code touched;
 - [ ] Swagger is updated for any API change;
-- [ ] the PR was reviewed and approved by the lead, rebase-merged, the issue closed and the card in Done.
+- [ ] the PR was reviewed and approved by the lead, merged into `develop`, the issue closed and the card in Done.
