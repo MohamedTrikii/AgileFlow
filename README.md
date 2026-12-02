@@ -14,10 +14,10 @@ AgileFlow is an Agile project management application: product backlog (epic → 
 
 ## Branches
 - `main` — protected; holds the initial commit, then one merge from `develop` at the end of each sprint (Sprint 1, Sprint 2, …).
-- `develop` — integration branch: every issue branch arrives here through a reviewed PR.
-- `feat/…`, `fix/…`, `chore/…`, `ci/…` — one branch per issue, created from `develop`, e.g. `feat/US-05-project-crud`.
+- `develop` — integration branch: only the member branches are merged here, through reviewed PRs.
+- `mohamed`, `amina`, `molka`, `tasnime` — one branch per team member; each member commits all their issues there (see [CONTRIBUTING](CONTRIBUTING.md)).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for commits, PRs and the Definition of Ready / Done.
+Team guide (FR): [docs/guide-branches-equipe.md](docs/guide-branches-equipe.md). See [CONTRIBUTING.md](CONTRIBUTING.md) for commits, PRs and the Definition of Ready / Done.
 
 ## Run with Docker
 Requirements: Docker Desktop (or Docker Engine + Compose v2).
