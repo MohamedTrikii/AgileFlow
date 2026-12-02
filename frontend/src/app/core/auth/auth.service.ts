@@ -16,6 +16,7 @@ export class AuthService {
 
   readonly user = computed<UserSummary | null>(() => this.session()?.user ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
+  readonly isAdmin = computed(() => this.user()?.roles.includes('ADMIN') ?? false);
 
   login(email: string, password: string): Observable<LoginResponse> {
     return this.api.post<LoginResponse>('/auth/login', { email, password }).pipe(

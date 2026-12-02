@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { AbstractControl } from '@angular/forms';
 
 /** The JSON error body returned by the backend for every failed request. */
 export interface ApiError {
@@ -33,4 +34,19 @@ export function errorMessage(err: unknown): string {
     return 'Cannot reach the server. Check that the backend is running.';
   }
   return 'Something went wrong. Please try again.';
+}
+
+/** Attaches backend field validation/conflict errors to matching form controls. */
+export function applyFieldErrors(form: AbstractControl, err: unknown): void {
+  const api = toApiError(err);
+  if (!api) {
+    return;
+  }
+  for (const fieldError of api.fieldErrors) {
+    const control = form.get(fieldError.field);
+    if (control) {
+      control.setErrors({ ...(control.errors ?? {}), server: fieldError.message });
+      control.markAsTouched();
+    }
+  }
 }

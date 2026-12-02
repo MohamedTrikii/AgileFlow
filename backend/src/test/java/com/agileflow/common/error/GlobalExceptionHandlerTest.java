@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.access.AccessDeniedException;
 
 /** Pure unit test: calls the handler directly, without starting Spring. */
 class GlobalExceptionHandlerTest {
@@ -70,5 +71,18 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody().message()).isEqualTo(message);
         assertThat(response.getBody().fieldErrors()).containsExactly(new ApiError.FieldError("parentId", message));
+    }
+
+    /** A forbidden domain action or denied authorization answers 403. */
+    @Test
+    void forbiddenAndAccessDeniedBecome403() {
+        ResponseEntity<ApiError> forbidden =
+                handler.forbidden(new ForbiddenException("Only the project manager can edit members"), request);
+        ResponseEntity<ApiError> denied = handler.accessDenied(new AccessDeniedException("Denied"), request);
+
+        assertThat(forbidden.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(forbidden.getBody().message()).isEqualTo("Only the project manager can edit members");
+        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(denied.getBody().message()).isEqualTo("You are not allowed to do this");
     }
 }

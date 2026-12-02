@@ -24,5 +24,29 @@ class AppUserTest {
         user.deactivate();
 
         assertThat(user.canLogIn()).isFalse();
+
+        user.activate();
+
+        assertThat(user.canLogIn()).isTrue();
+    }
+
+    @Test
+    void isAdminReflectsSystemRole() {
+        AppUser admin = new AppUser("admin@b.io", "hash", "Admin", SystemRole.ADMIN);
+        AppUser operator = new AppUser("op@b.io", "hash", "Op", SystemRole.OPERATOR);
+
+        assertThat(admin.isAdmin()).isTrue();
+        assertThat(operator.isAdmin()).isFalse();
+    }
+
+    @Test
+    void updateProfileNormalizesEmailAndTrimsName() {
+        AppUser user = new AppUser("a@b.io", "hash", "A", SystemRole.OPERATOR);
+
+        user.updateProfile("  New@AgileFlow.IO ", "  New Name ", SystemRole.FINANCE);
+
+        assertThat(user.getEmail()).isEqualTo("new@agileflow.io");
+        assertThat(user.getFullName()).isEqualTo("New Name");
+        assertThat(user.getRole()).isEqualTo(SystemRole.FINANCE);
     }
 }
