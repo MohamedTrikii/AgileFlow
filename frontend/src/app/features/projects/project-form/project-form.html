@@ -19,6 +19,12 @@
     @if (formError(); as message) {
       <div class="banner" role="alert"><mat-icon>error</mat-icon> {{ message }}</div>
     }
+    @if (cannotCreate()) {
+      <div class="banner" role="status">
+        <mat-icon>info</mat-icon> Only a team's project manager or an administrator can create a
+        project.
+      </div>
+    }
 
     <mat-form-field appearance="outline">
       <mat-label>Team</mat-label>
@@ -27,8 +33,8 @@
           <mat-option [value]="team.id">{{ team.name }}</mat-option>
         }
       </mat-select>
-      @if (teamHint(); as hint) {
-        <mat-hint>{{ hint }}</mat-hint>
+      @if (editing()) {
+        <mat-hint>The team of a project cannot change.</mat-hint>
       }
       @if (form.controls.teamId.hasError('required')) {
         <mat-error>Team is required</mat-error>
@@ -122,7 +128,7 @@
         [routerLink]="editing() && project() ? ['/projects', project()!.id] : ['/projects']"
         >Cancel</a
       >
-      <button mat-flat-button type="submit" [disabled]="saving()">
+      <button mat-flat-button type="submit" [disabled]="saving() || cannotCreate()">
         @if (saving()) {
           <mat-spinner diameter="18" />
         }

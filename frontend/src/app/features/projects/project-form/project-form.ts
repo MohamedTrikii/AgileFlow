@@ -126,14 +126,10 @@ export class ProjectFormPage implements OnInit {
     return this.teams().filter((team) => team.projectManagerId === userId);
   });
 
-  protected readonly teamHint = computed(() => {
-    if (this.editing()) {
-      return 'The team of a project cannot change.';
-    }
-    return this.teamOptions().length === 0 && !this.loading()
-      ? "Only a team's project manager or an administrator can create a project."
-      : null;
-  });
+  /** Creating, but the user manages no team: the server would refuse, so say it up front. */
+  protected readonly cannotCreate = computed(
+    () => !this.editing() && !this.loading() && this.teamOptions().length === 0,
+  );
 
   protected readonly form: ProjectForm = new FormGroup(
     {
