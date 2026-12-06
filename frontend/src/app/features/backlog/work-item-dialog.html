@@ -84,6 +84,35 @@
         }
       </mat-form-field>
     }
+
+    @if (isTask) {
+      <mat-form-field appearance="outline">
+        <mat-label>Remaining hours</mat-label>
+        <input
+          matInput
+          type="number"
+          formControlName="remainingHours"
+          min="0"
+          [max]="limits.hoursMax"
+          [step]="limits.hoursStep"
+          required
+        />
+        <span matTextSuffix>h</span>
+        <mat-hint>Hours of work left, in steps of 0.5.</mat-hint>
+        @if (form.controls.remainingHours.hasError('required')) {
+          <mat-error>Remaining hours are required</mat-error>
+        } @else if (
+          form.controls.remainingHours.hasError('min') ||
+          form.controls.remainingHours.hasError('max')
+        ) {
+          <mat-error>Between 0 and {{ limits.hoursMax }} hours</mat-error>
+        } @else if (form.controls.remainingHours.hasError('halfHour')) {
+          <mat-error>Use steps of 0.5 hour</mat-error>
+        } @else if (form.controls.remainingHours.getError('server'); as msg) {
+          <mat-error>{{ msg }}</mat-error>
+        }
+      </mat-form-field>
+    }
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">

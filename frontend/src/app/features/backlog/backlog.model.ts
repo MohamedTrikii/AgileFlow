@@ -15,6 +15,8 @@ export interface WorkItem {
   readonly storyPoints: number | null;
   /** User stories only. */
   readonly acceptanceCriteria: string | null;
+  /** Tasks only: hours of work left. */
+  readonly remainingHours: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -23,8 +25,10 @@ export interface Backlog {
   readonly projectId: number;
   readonly projectKey: string;
   readonly projectName: string;
-  /** Whether the current user may create and edit items (decided by the server). */
+  /** Whether the current user may create and edit epics, features and stories (decided by the server). */
   readonly canEdit: boolean;
+  /** Whether the current user may create and edit tasks: any team member (US-09). */
+  readonly canEditTasks: boolean;
   readonly items: readonly WorkItem[];
 }
 
@@ -36,6 +40,8 @@ export interface UpdateWorkItemPayload {
   readonly storyPoints: number | null;
   /** User stories only; null otherwise. */
   readonly acceptanceCriteria: string | null;
+  /** Tasks only, required on a task; null otherwise. */
+  readonly remainingHours: number | null;
 }
 
 export interface CreateWorkItemPayload extends UpdateWorkItemPayload {
@@ -70,6 +76,9 @@ export const DESCRIPTION_MAX = 4000;
 export const ACCEPTANCE_CRITERIA_MAX = 4000;
 /** Fibonacci scale; above 8 the team splits the story (Definition of Ready). */
 export const STORY_POINTS: readonly number[] = [1, 2, 3, 5, 8, 13];
+/** A task's remaining work: 0 to 999.5 hours, in half-hour steps (US-09). */
+export const REMAINING_HOURS_MAX = 999.5;
+export const REMAINING_HOURS_STEP = 0.5;
 
 /** The type created under a parent of this type (US-10); null for a task. */
 export const CHILD_TYPE: Readonly<Record<WorkItemType, WorkItemType | null>> = {
@@ -78,6 +87,16 @@ export const CHILD_TYPE: Readonly<Record<WorkItemType, WorkItemType | null>> = {
   USER_STORY: 'TASK',
   TASK: null,
 };
+
+/** Whether the current user may create or edit an item of this type: tasks belong to the whole team. */
+export function canEditType(backlog: Backlog, type: WorkItemType): boolean {
+  return type === 'TASK' ? backlog.canEditTasks : backlog.canEdit;
+}
+
+/** Whether `hours` is a whole number of half hours. */
+export function isHalfHourStep(hours: number): boolean {
+  return Number.isInteger(hours / REMAINING_HOURS_STEP);
+}
 
 export function priorityLabel(priority: Priority): string {
   return PRIORITIES.find((p) => p.value === priority)?.label ?? priority;

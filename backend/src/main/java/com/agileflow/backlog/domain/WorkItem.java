@@ -15,6 +15,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
@@ -35,6 +36,8 @@ public class WorkItem {
     public static final int MAX_ACCEPTANCE_CRITERIA_LENGTH = 4000;
     /** Fibonacci scale; above 8 the team splits the story (Definition of Ready). */
     public static final Set<Integer> STORY_POINTS = Set.of(1, 2, 3, 5, 8, 13);
+    public static final BigDecimal MAX_REMAINING_HOURS = new BigDecimal("999.5");
+    private static final BigDecimal HALF_HOUR = new BigDecimal("0.5");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -73,6 +76,9 @@ public class WorkItem {
     @Column(name = "acceptance_criteria", length = MAX_ACCEPTANCE_CRITERIA_LENGTH)
     private String acceptanceCriteria;
 
+    @Column(name = "remaining_hours", precision = 4, scale = 1)
+    private BigDecimal remainingHours;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -107,11 +113,13 @@ public class WorkItem {
         Objects.requireNonNull(content, "content");
         String criteria = blankToNull(content.acceptanceCriteria());
         checkStoryFields(content.storyPoints(), criteria);
+        checkRemainingHours(content.remainingHours());
         this.title = normalizeTitle(content.title());
         this.description = blankToNull(content.description());
         this.priority = requirePriority(content.priority());
         this.storyPoints = content.storyPoints();
         this.acceptanceCriteria = criteria;
+        this.remainingHours = content.remainingHours();
     }
 
     /** Only a user story is estimated in story points and carries acceptance criteria (US-08). */
@@ -127,6 +135,28 @@ public class WorkItem {
         }
         if (points != null && !STORY_POINTS.contains(points)) {
             throw new BusinessRuleException("storyPoints", "Story points must be one of 1, 2, 3, 5, 8, 13");
+        }
+    }
+
+    /**
+     * A task always carries its remaining work, from 0 to 999.5 hours in half-hour steps; no other type
+     * has one (US-09).
+     */
+    private void checkRemainingHours(BigDecimal hours) {
+        if (type != WorkItemType.TASK) {
+            if (hours != null) {
+                throw new BusinessRuleException("remainingHours", "Only a task has remaining hours");
+            }
+            return;
+        }
+        if (hours == null) {
+            throw new BusinessRuleException("remainingHours", "Remaining hours are required for a task");
+        }
+        // The scale is checked before remainder(), so a value such as 1E-999999999 never reaches the division.
+        if (hours.signum() < 0 || hours.compareTo(MAX_REMAINING_HOURS) > 0
+                || hours.stripTrailingZeros().scale() > 1 || hours.remainder(HALF_HOUR).signum() != 0) {
+            throw new BusinessRuleException(
+                    "remainingHours", "Remaining hours must be between 0 and 999.5, in steps of 0.5");
         }
     }
 
@@ -205,6 +235,10 @@ public class WorkItem {
 
     public String getAcceptanceCriteria() {
         return acceptanceCriteria;
+    }
+
+    public BigDecimal getRemainingHours() {
+        return remainingHours;
     }
 
     public Instant getCreatedAt() {

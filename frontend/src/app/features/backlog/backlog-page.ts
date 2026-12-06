@@ -20,6 +20,7 @@ import { EmptyState, ErrorState } from '../../shared/states';
 import {
   Backlog,
   buildTree,
+  canEditType,
   CHILD_TYPE,
   priorityLabel,
   TYPE_LABELS,
@@ -29,7 +30,7 @@ import {
 import { BacklogService } from './backlog.service';
 import { WorkItemDialog, WorkItemDialogData } from './work-item-dialog';
 
-/** The backlog of a project as a tree: epics, features, user stories (US-07, US-08). */
+/** The backlog of a project as a tree: epics, features, user stories, tasks (US-07, US-08, US-09). */
 @Component({
   selector: 'app-backlog-page',
   imports: [
@@ -59,6 +60,7 @@ export class BacklogPage implements OnInit {
 
   protected readonly tree = computed(() => buildTree(this.backlog()?.items ?? []));
   protected readonly priorityLabel = priorityLabel;
+  protected readonly canEditType = canEditType;
 
   protected typeLabel(type: WorkItemType): string {
     return TYPE_LABELS[type];
@@ -71,6 +73,10 @@ export class BacklogPage implements OnInit {
 
   protected pointsLabel(item: WorkItem): string {
     return item.storyPoints === null ? 'Not estimated' : `${item.storyPoints} story points`;
+  }
+
+  protected hoursLabel(item: WorkItem): string {
+    return `${item.remainingHours} hours remaining`;
   }
 
   ngOnInit(): void {

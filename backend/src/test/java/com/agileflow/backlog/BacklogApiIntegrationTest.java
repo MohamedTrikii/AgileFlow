@@ -287,6 +287,124 @@ class BacklogApiIntegrationTest {
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
+    // --- US-09: tasks ---
+
+    private long createStory(Project p) {
+        return call(HttpMethod.POST, items(p), story(createFeature(p), 3, null), po).getBody().get("id").asLong();
+    }
+
+    private static Map<String, Object> task(Long storyId, Object hours) {
+        Map<String, Object> body = item("TASK", storyId, "Write the migration");
+        body.put("remainingHours", hours);
+        return body;
+    }
+
+    private void assertHoursRefused(Map<String, Object> body) {
+        ResponseEntity<JsonNode> refused = call(HttpMethod.POST, items(project), body, po);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("remainingHours");
+    }
+
+    @Test
+    void aTaskUnderAStoryCarriesItsRemainingHoursFromZeroTo999AndAHalf() {
+        long storyId = createStory(project);
+
+        ResponseEntity<JsonNode> created = call(HttpMethod.POST, items(project), task(storyId, 6), po);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody().get("type").asText()).isEqualTo("TASK");
+        assertThat(created.getBody().get("parentId").asLong()).isEqualTo(storyId);
+        assertThat(created.getBody().get("remainingHours").decimalValue()).isEqualByComparingTo("6");
+        assertThat(call(HttpMethod.POST, items(project), task(storyId, 0), po).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(call(HttpMethod.POST, items(project), task(storyId, 999.5), po).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void remainingHoursAreRequiredWithinTheirRangeAndInHalfHourSteps() {
+        long storyId = createStory(project);
+
+        assertHoursRefused(task(storyId, -1));
+        assertHoursRefused(task(storyId, 1000));
+        assertHoursRefused(task(storyId, 2.25));
+        assertHoursRefused(task(storyId, null));
+    }
+
+    @Test
+    void aTaskMustSitUnderAStoryAndOnlyATaskHasHours() {
+        long featureId = createFeature(project);
+
+        assertParentRefused(task(featureId, 6));
+        Map<String, Object> storyWithHours = story(featureId, 3, null);
+        storyWithHours.put("remainingHours", 6);
+        assertHoursRefused(storyWithHours);
+    }
+
+    @Test
+    void editingATaskChangesItsRemainingHours() {
+        long taskId = call(HttpMethod.POST, items(project), task(createStory(project), 6), po)
+                .getBody().get("id").asLong();
+        Map<String, Object> changes = new HashMap<>(Map.of("title", "Write the migration", "priority", "MUST"));
+        changes.put("remainingHours", 2.5);
+
+        ResponseEntity<JsonNode> edited = call(HttpMethod.PUT, items(project) + "/" + taskId, changes, po);
+
+        assertThat(edited.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(edited.getBody().get("remainingHours").decimalValue()).isEqualByComparingTo("2.5");
+    }
+
+    @Test
+    void aDeveloperOfTheTeamSplitsAStoryIntoTasksAndEditsThem() {
+        long storyId = createStory(project);
+
+        ResponseEntity<JsonNode> created = call(HttpMethod.POST, items(project), task(storyId, 4), dev);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        long taskId = created.getBody().get("id").asLong();
+
+        Map<String, Object> changes = new HashMap<>(Map.of("title", "Write the migration", "priority", "MUST"));
+        changes.put("remainingHours", 1.5);
+        ResponseEntity<JsonNode> edited = call(HttpMethod.PUT, items(project) + "/" + taskId, changes, dev);
+        assertThat(edited.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(edited.getBody().get("remainingHours").decimalValue()).isEqualByComparingTo("1.5");
+
+        JsonNode backlog = call(HttpMethod.GET, "/api/projects/" + project.getId() + "/backlog", null, dev).getBody();
+        assertThat(backlog.get("canEdit").asBoolean()).isFalse();
+        assertThat(backlog.get("canEditTasks").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aDeveloperStillCannotCreateOrEditAnythingAboveATask() {
+        long featureId = createFeature(project);
+        long storyId = createStory(project);
+        long epicId = createEpic(project);
+
+        assertThat(call(HttpMethod.POST, items(project), item("EPIC", null, "Developer epic"), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, items(project), item("FEATURE", epicId, "Developer feature"), dev)
+                        .getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, items(project), story(featureId, 3, null), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.PUT, items(project) + "/" + storyId,
+                        Map.of("title", "Hijacked", "priority", "WONT"), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void someoneOutsideTheTeamCannotCreateOrEditATask() {
+        long storyId = createStory(project);
+        long taskId = call(HttpMethod.POST, items(project), task(storyId, 6), po).getBody().get("id").asLong();
+        Map<String, Object> changes = new HashMap<>(Map.of("title", "Intruder", "priority", "MUST"));
+        changes.put("remainingHours", 0);
+
+        assertThat(call(HttpMethod.POST, items(project), task(storyId, 6), outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.PUT, items(project) + "/" + taskId, changes, outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(workItems.findById(taskId).orElseThrow().getRemainingHours()).isEqualByComparingTo("6");
+    }
+
     private void assertParentRefused(Map<String, Object> body) {
         ResponseEntity<JsonNode> refused = call(HttpMethod.POST, items(project), body, po);
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

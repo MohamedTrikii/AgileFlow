@@ -5,6 +5,7 @@ import com.agileflow.backlog.domain.WorkItem;
 import com.agileflow.backlog.domain.WorkItemState;
 import com.agileflow.backlog.domain.WorkItemType;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Schema(name = "WorkItem")
@@ -18,6 +19,7 @@ public record WorkItemResponse(
         @Schema(example = "NEW") WorkItemState state,
         @Schema(example = "5", description = "User stories only") Integer storyPoints,
         @Schema(description = "User stories only") String acceptanceCriteria,
+        @Schema(example = "6", description = "Tasks only") BigDecimal remainingHours,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -32,6 +34,7 @@ public record WorkItemResponse(
                 item.getState(),
                 item.getStoryPoints(),
                 item.getAcceptanceCriteria(),
+                item.getRemainingHours(),
                 item.getCreatedAt(),
                 item.getUpdatedAt());
     }
