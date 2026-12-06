@@ -1,7 +1,21 @@
-import { addRelease, Release, weeksLabel } from './planning.model';
+import { addRelease, addSprint, Release, Sprint, weeksLabel } from './planning.model';
 
-const r1: Release = { id: 1, name: 'R1', startDate: '2027-01-04', endDate: '2027-02-26', weeks: 8 };
-const r3: Release = { id: 3, name: 'R3', startDate: '2027-05-03', endDate: '2027-06-25', weeks: 8 };
+const r1: Release = {
+  id: 1,
+  name: 'R1',
+  startDate: '2027-01-04',
+  endDate: '2027-02-26',
+  weeks: 8,
+  sprints: [],
+};
+const r3: Release = {
+  id: 3,
+  name: 'R3',
+  startDate: '2027-05-03',
+  endDate: '2027-06-25',
+  weeks: 8,
+  sprints: [],
+};
 
 describe('planning model', () => {
   it('puts a new release in its place by start date', () => {
@@ -27,5 +41,26 @@ describe('planning model', () => {
   it('says week or weeks', () => {
     expect(weeksLabel(1)).toBe('1 week');
     expect(weeksLabel(8)).toBe('8 weeks');
+  });
+
+  it('puts a new sprint in its place among the sprints of its release only', () => {
+    const s1: Sprint = {
+      id: 10,
+      releaseId: 1,
+      name: 'Sprint 1',
+      goal: null,
+      startDate: '2027-01-04',
+      endDate: '2027-01-15',
+      capacity: 30,
+      state: 'PLANNED',
+    };
+    const s2: Sprint = { ...s1, id: 11, name: 'Sprint 2', startDate: '2027-01-18' };
+    const releases = [{ ...r1, sprints: [s2] }, r3];
+
+    const updated = addSprint(releases, s1);
+
+    expect(updated[0].sprints.map((s) => s.name)).toEqual(['Sprint 1', 'Sprint 2']);
+    expect(updated[1]).toBe(r3);
+    expect(releases[0].sprints).toEqual([s2]);
   });
 });

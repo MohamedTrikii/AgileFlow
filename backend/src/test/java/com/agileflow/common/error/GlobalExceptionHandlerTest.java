@@ -85,4 +85,47 @@ class GlobalExceptionHandlerTest {
         assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(denied.getBody().message()).isEqualTo("You are not allowed to do this");
     }
+
+    /** A value of the wrong type names its field, never echoes the value. */
+    @Test
+    void anUnreadableValueNamesItsFieldButNotTheValue() throws Exception {
+        record Body(java.time.LocalDate startDate, Integer capacity) {}
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper()
+                .findAndRegisterModules()
+                .disable(com.fasterxml.jackson.databind.DeserializationFeature.ACCEPT_FLOAT_AS_INT);
+
+        ApiError badDate = unreadable(mapper, "{\"startDate\":\"2027-13-45\"}", Body.class);
+        assertThat(badDate.status()).isEqualTo(400);
+        assertThat(badDate.fieldErrors()).singleElement().satisfies(error -> {
+            assertThat(error.field()).isEqualTo("startDate");
+            assertThat(error.message()).isEqualTo("Invalid value");
+        });
+        assertThat(badDate.toString()).doesNotContain("2027-13-45");
+
+        assertThat(unreadable(mapper, "{\"capacity\":2.5}", Body.class).fieldErrors())
+                .singleElement().satisfies(error -> assertThat(error.field()).isEqualTo("capacity"));
+    }
+
+    /** A body that is not JSON at all has no field to name. */
+    @Test
+    void aBodyThatIsNotJsonNamesNoField() {
+        ApiError body = handler.unreadable(
+                new org.springframework.http.converter.HttpMessageNotReadableException("JSON parse error",
+                        new org.springframework.mock.http.MockHttpInputMessage(new byte[0])),
+                request).getBody();
+
+        assertThat(body.message()).isEqualTo("Malformed request");
+        assertThat(body.fieldErrors()).isEmpty();
+    }
+
+    private ApiError unreadable(com.fasterxml.jackson.databind.ObjectMapper mapper, String json, Class<?> type) {
+        try {
+            mapper.readValue(json, type);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            return handler.unreadable(new org.springframework.http.converter.HttpMessageNotReadableException(
+                    "JSON parse error", ex, new org.springframework.mock.http.MockHttpInputMessage(new byte[0])),
+                    request).getBody();
+        }
+        throw new AssertionError("Expected " + json + " to be unreadable");
+    }
 }

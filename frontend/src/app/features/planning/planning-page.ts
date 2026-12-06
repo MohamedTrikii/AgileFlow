@@ -8,11 +8,23 @@ import { RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { errorMessage } from '../../core/api/api-error';
 import { EmptyState, ErrorState } from '../../shared/states';
-import { addRelease, Planning, Release, weeksLabel } from './planning.model';
+import {
+  addRelease,
+  addSprint,
+  Planning,
+  Release,
+  Sprint,
+  SPRINT_STATE_LABELS,
+  weeksLabel,
+} from './planning.model';
 import { PlanningService } from './planning.service';
 import { ReleaseDialog, ReleaseDialogData } from './release-dialog';
+import { SprintDialog, SprintDialogData } from './sprint-dialog';
 
-/** The planning of a project: its releases by start date; the team lead adds them (US-14). */
+/**
+ * The planning of a project: its releases by start date (US-14), each with its sprints (US-15); the team lead
+ * adds them.
+ */
 @Component({
   selector: 'app-planning-page',
   imports: [
@@ -40,6 +52,10 @@ export class PlanningPage implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly weeksLabel = weeksLabel;
 
+  protected stateLabel(sprint: Sprint): string {
+    return SPRINT_STATE_LABELS[sprint.state];
+  }
+
   ngOnInit(): void {
     this.load();
   }
@@ -47,7 +63,7 @@ export class PlanningPage implements OnInit {
   protected load(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.service.planning(Number(this.id())).subscribe({
+    this.service.planning(this.projectId()).subscribe({
       next: (planning) => {
         this.planning.set(planning);
         this.loading.set(false);
@@ -62,15 +78,32 @@ export class PlanningPage implements OnInit {
   protected createRelease(): void {
     this.dialog
       .open<ReleaseDialog, ReleaseDialogData, Release>(ReleaseDialog, {
-        data: { projectId: Number(this.id()) },
+        data: { projectId: this.projectId() },
         width: '460px',
       })
       .afterClosed()
       .pipe(filter((saved): saved is Release => !!saved))
-      .subscribe((saved) =>
-        this.planning.update((current) =>
-          current ? { ...current, releases: addRelease(current.releases, saved) } : current,
-        ),
-      );
+      .subscribe((saved) => this.updateReleases((releases) => addRelease(releases, saved)));
+  }
+
+  protected createSprint(release: Release): void {
+    this.dialog
+      .open<SprintDialog, SprintDialogData, Sprint>(SprintDialog, {
+        data: { projectId: this.projectId(), release },
+        width: '480px',
+      })
+      .afterClosed()
+      .pipe(filter((saved): saved is Sprint => !!saved))
+      .subscribe((saved) => this.updateReleases((releases) => addSprint(releases, saved)));
+  }
+
+  private updateReleases(change: (releases: readonly Release[]) => Release[]): void {
+    this.planning.update((current) =>
+      current ? { ...current, releases: change(current.releases) } : current,
+    );
+  }
+
+  private projectId(): number {
+    return Number(this.id());
   }
 }
