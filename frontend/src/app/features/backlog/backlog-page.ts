@@ -18,7 +18,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { filter, finalize } from 'rxjs';
-import { errorMessage } from '../../core/api/api-error';
+import { errorMessage, toApiError } from '../../core/api/api-error';
 import { EmptyState, ErrorState } from '../../shared/states';
 import {
   Backlog,
@@ -79,8 +79,8 @@ export class BacklogPage implements OnInit {
   protected readonly backlog = signal<Backlog | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  /** A move the server refused; the tree is back in the server's order. */
-  protected readonly moveError = signal<string | null>(null);
+  /** What the server refused last (a move, a state change), with the reason and the field gaps. */
+  protected readonly actionError = signal<ActionError | null>(null);
   /** A move is waiting for the server: the next one waits (US-11). */
   protected readonly moving = signal(false);
 
@@ -112,6 +112,35 @@ export class BacklogPage implements OnInit {
 
   protected hoursLabel(item: WorkItem): string {
     return `${item.remainingHours} hours remaining`;
+  }
+
+  protected stateLabel(item: WorkItem): string {
+    return STATE_LABELS[item.state];
+  }
+
+  /** New ⇄ Ready on a user story, for whoever edits the stories (US-13). */
+  protected canChangeReadiness(backlog: Backlog, item: WorkItem): boolean {
+    return (
+      backlog.canEdit &&
+      item.type === 'USER_STORY' &&
+      (item.state === 'NEW' || item.state === 'READY')
+    );
+  }
+
+  protected toggleReady(item: WorkItem): void {
+    const projectId = this.projectId();
+    const change =
+      item.state === 'NEW'
+        ? this.service.markReady(projectId, item.id)
+        : this.service.backToNew(projectId, item.id);
+    this.actionError.set(null);
+    change.subscribe({
+      next: (saved) => this.upsert(saved),
+      error: (err: unknown) =>
+        this.actionError.set(
+          actionError(item.state === 'NEW' ? 'Not marked Ready' : 'Not sent back to New', err),
+        ),
+    });
   }
 
   /** Whether the user may move this item: the same right as editing it, and no filter hiding siblings. */
@@ -165,7 +194,7 @@ export class BacklogPage implements OnInit {
       return;
     }
     this.moving.set(true);
-    this.moveError.set(null);
+    this.actionError.set(null);
     this.backlog.set({ ...before, items: moveInGroup(before.items, item, target) });
     this.service
       .move(this.projectId(), item.id, target)
@@ -177,7 +206,7 @@ export class BacklogPage implements OnInit {
           ),
         error: (err: unknown) => {
           this.backlog.set(before);
-          this.moveError.set(errorMessage(err));
+          this.actionError.set(actionError('The new order was not saved', err));
           this.refresh();
         },
       });
@@ -228,4 +257,19 @@ export class BacklogPage implements OnInit {
       return { ...current, items };
     });
   }
+}
+
+/** A refused action as the page shows it: what failed, why, and each field gap (US-13). */
+interface ActionError {
+  readonly title: string;
+  readonly message: string;
+  readonly details: readonly string[];
+}
+
+function actionError(title: string, err: unknown): ActionError {
+  return {
+    title,
+    message: errorMessage(err),
+    details: (toApiError(err)?.fieldErrors ?? []).map((gap) => gap.message),
+  };
 }

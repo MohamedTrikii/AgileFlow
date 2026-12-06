@@ -183,3 +183,29 @@
 .cdk-drop-list-dragging .cdk-drag {
   transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
 }
+
+/* State badges (US-13): one colour per step of the life cycle. */
+.state[data-state='READY'] {
+  color: #0f7b3f;
+  background: #e3f5ea;
+  border-color: transparent;
+}
+
+.state[data-state='TO_DO'],
+.state[data-state='IN_PROGRESS'],
+.state[data-state='IN_REVIEW'] {
+  color: var(--af-primary);
+  background: var(--af-primary-soft);
+  border-color: transparent;
+}
+
+.state[data-state='DONE'] {
+  color: #fff;
+  background: #0f7b3f;
+  border-color: transparent;
+}
+
+.gaps {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
