@@ -12,7 +12,7 @@
   <section class="page-header header-row">
     <div>
       <h1>Planning · {{ p.projectKey }}</h1>
-      <p>{{ p.projectName }} — releases by start date.</p>
+      <p>{{ p.projectName }} — releases and their sprints, by start date.</p>
     </div>
     @if (p.canManage) {
       <button mat-flat-button type="button" data-action="new-release" (click)="createRelease()">
@@ -40,12 +40,47 @@
     <ol class="releases">
       @for (r of p.releases; track r.id) {
         <li class="panel release">
-          <mat-icon aria-hidden="true">flag</mat-icon>
-          <div class="release-main">
-            <h2>{{ r.name }}</h2>
-            <p>{{ r.startDate | date: 'mediumDate' }} → {{ r.endDate | date: 'mediumDate' }}</p>
+          <div class="release-head">
+            <mat-icon aria-hidden="true">flag</mat-icon>
+            <div class="release-main">
+              <h2>{{ r.name }}</h2>
+              <p>{{ r.startDate | date: 'mediumDate' }} → {{ r.endDate | date: 'mediumDate' }}</p>
+            </div>
+            <span class="weeks">{{ weeksLabel(r.weeks) }}</span>
+            @if (p.canManage) {
+              <button
+                mat-stroked-button
+                type="button"
+                data-action="new-sprint"
+                [attr.aria-label]="'New sprint in ' + r.name"
+                (click)="createSprint(r)"
+              >
+                <mat-icon>add</mat-icon> New sprint
+              </button>
+            }
           </div>
-          <span class="weeks">{{ weeksLabel(r.weeks) }}</span>
+
+          @if (r.sprints.length === 0) {
+            <p class="no-sprint">No sprint in this release yet.</p>
+          } @else {
+            <ul class="sprints" [attr.aria-label]="'Sprints of ' + r.name">
+              @for (s of r.sprints; track s.id) {
+                <li class="sprint">
+                  <div class="sprint-main">
+                    <h3>{{ s.name }}</h3>
+                    <p>
+                      {{ s.startDate | date: 'mediumDate' }} → {{ s.endDate | date: 'mediumDate' }}
+                    </p>
+                    @if (s.goal) {
+                      <p class="goal">{{ s.goal }}</p>
+                    }
+                  </div>
+                  <span class="capacity">{{ s.capacity }} pts capacity</span>
+                  <span class="state" [attr.data-state]="s.state">{{ stateLabel(s) }}</span>
+                </li>
+              }
+            </ul>
+          }
         </li>
       }
     </ol>

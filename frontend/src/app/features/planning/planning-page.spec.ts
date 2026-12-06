@@ -13,6 +13,7 @@ const r1: Release = {
   startDate: '2027-01-04',
   endDate: '2027-02-26',
   weeks: 8,
+  sprints: [],
 };
 const r2: Release = {
   id: 2,
@@ -20,6 +21,7 @@ const r2: Release = {
   startDate: '2027-03-01',
   endDate: '2027-04-30',
   weeks: 9,
+  sprints: [],
 };
 
 function planning(canManage: boolean, releases: Release[]): Planning {

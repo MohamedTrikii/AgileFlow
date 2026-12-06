@@ -1,0 +1,132 @@
+<h2 mat-dialog-title>New sprint</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content class="flex flex-col gap-2">
+    <p class="m-0 mb-2 text-sm text-[var(--af-muted)]">
+      In: {{ data.release.name }} ({{ data.release.startDate }} to {{ data.release.endDate }})
+    </p>
+    @if (formError(); as message) {
+      <p class="banner error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" [maxlength]="limits.nameMax" required />
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>Name is required</mat-error>
+      } @else if (form.controls.name.hasError('minlength')) {
+        <mat-error>At least {{ limits.nameMin }} characters</mat-error>
+      } @else if (form.controls.name.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Sprint goal</mat-label>
+      <textarea matInput formControlName="goal" rows="2" [maxlength]="limits.goalMax"></textarea>
+      <mat-hint align="end">{{ form.controls.goal.value.length }} / {{ limits.goalMax }}</mat-hint>
+      @if (form.controls.goal.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Start date</mat-label>
+      <input
+        matInput
+        [matDatepicker]="startPicker"
+        formControlName="startDate"
+        [min]="releaseStart"
+        [max]="releaseEnd"
+        required
+      />
+      <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
+      <mat-datepicker #startPicker />
+      @if (form.controls.startDate.hasError('required')) {
+        <mat-error>Start date is required</mat-error>
+      } @else if (
+        form.controls.startDate.hasError('matDatepickerMin') ||
+        form.controls.startDate.hasError('matDatepickerMax')
+      ) {
+        <mat-error>Inside the release's dates</mat-error>
+      } @else if (form.controls.startDate.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>End date</mat-label>
+      <input
+        matInput
+        [matDatepicker]="endPicker"
+        formControlName="endDate"
+        [min]="form.controls.startDate.value ?? releaseStart"
+        [max]="releaseEnd"
+        required
+      />
+      <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
+      <mat-datepicker #endPicker />
+      @if (form.controls.endDate.hasError('required')) {
+        <mat-error>End date is required</mat-error>
+      } @else if (
+        form.controls.endDate.hasError('matDatepickerMin') ||
+        form.controls.endDate.hasError('matDatepickerMax')
+      ) {
+        <mat-error>After the start, inside the release's dates</mat-error>
+      } @else if (form.controls.endDate.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+
+    @if (form.hasError('endAfterStart')) {
+      <p class="banner error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>The end date must be after the start date.</span>
+      </p>
+    } @else if (form.hasError('tooLong')) {
+      <p class="banner error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>A sprint lasts at most 4 weeks ({{ limits.maxDays }} days).</span>
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Capacity (story points)</mat-label>
+      <input
+        matInput
+        type="number"
+        formControlName="capacity"
+        [min]="limits.capacityMin"
+        [max]="limits.capacityMax"
+        step="1"
+        required
+      />
+      @if (form.controls.capacity.hasError('required')) {
+        <mat-error>Capacity is required</mat-error>
+      } @else if (
+        form.controls.capacity.hasError('min') ||
+        form.controls.capacity.hasError('max') ||
+        form.controls.capacity.hasError('pattern')
+      ) {
+        <mat-error
+          >A whole number from {{ limits.capacityMin }} to {{ limits.capacityMax }}</mat-error
+        >
+      } @else if (form.controls.capacity.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="18" />
+      }
+      Create
+    </button>
+  </mat-dialog-actions>
+</form>

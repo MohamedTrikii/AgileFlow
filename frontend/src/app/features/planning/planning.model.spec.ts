@@ -1,7 +1,21 @@
 import { addRelease, Release, weeksLabel } from './planning.model';
 
-const r1: Release = { id: 1, name: 'R1', startDate: '2027-01-04', endDate: '2027-02-26', weeks: 8 };
-const r3: Release = { id: 3, name: 'R3', startDate: '2027-05-03', endDate: '2027-06-25', weeks: 8 };
+const r1: Release = {
+  id: 1,
+  name: 'R1',
+  startDate: '2027-01-04',
+  endDate: '2027-02-26',
+  weeks: 8,
+  sprints: [],
+};
+const r3: Release = {
+  id: 3,
+  name: 'R3',
+  startDate: '2027-05-03',
+  endDate: '2027-06-25',
+  weeks: 8,
+  sprints: [],
+};
 
 describe('planning model', () => {
   it('puts a new release in its place by start date', () => {
