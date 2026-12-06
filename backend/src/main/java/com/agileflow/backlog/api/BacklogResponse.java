@@ -9,5 +9,8 @@ public record BacklogResponse(
         @Schema(example = "1") Long projectId,
         @Schema(example = "AGF") String projectKey,
         @Schema(example = "AgileFlow platform") String projectName,
-        @Schema(description = "Whether the caller may create and edit items") boolean canEdit,
+        @Schema(description = "Whether the caller may create and edit epics, features and user stories")
+        boolean canEdit,
+        @Schema(description = "Whether the caller may create and edit tasks: any team member (US-09)")
+        boolean canEditTasks,
         List<WorkItemResponse> items) {}
