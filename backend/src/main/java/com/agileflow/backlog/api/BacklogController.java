@@ -1,8 +1,12 @@
 package com.agileflow.backlog.api;
 
 import com.agileflow.backlog.application.BacklogService;
+import com.agileflow.common.error.ApiError;
 import com.agileflow.common.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -32,6 +36,8 @@ public class BacklogController {
     /** Returns the whole backlog of the project. */
     @GetMapping("/backlog")
     @Operation(summary = "Get the backlog", description = "Every work item of the project; each names its parent.")
+    @ApiResponse(responseCode = "200", description = "The backlog")
+    @ApiResponse(responseCode = "404", description = "No such project", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public BacklogResponse backlog(@PathVariable Long projectId, @AuthenticationPrincipal Jwt jwt) {
         return service.backlog(projectId, AuthenticatedUser.from(jwt));
     }
@@ -39,6 +45,8 @@ public class BacklogController {
     /** Returns one work item. */
     @GetMapping("/work-items/{id}")
     @Operation(summary = "Get a work item")
+    @ApiResponse(responseCode = "200", description = "The work item")
+    @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public WorkItemResponse get(@PathVariable Long projectId, @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return service.get(projectId, id, AuthenticatedUser.from(jwt));
     }
@@ -46,6 +54,9 @@ public class BacklogController {
     /** Creates a work item under its parent. */
     @PostMapping("/work-items")
     @Operation(summary = "Create a work item", description = "Epic without parent, feature under an epic (US-10).")
+    @ApiResponse(responseCode = "201", description = "Created in state NEW")
+    @ApiResponse(responseCode = "400", description = "Validation failed, wrong parent type (US-10) or parent in another project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or parent", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<WorkItemResponse> create(
             @PathVariable Long projectId,
             @Valid @RequestBody CreateWorkItemRequest request,
@@ -58,6 +69,9 @@ public class BacklogController {
     /** Edits a work item's title, description and priority. */
     @PutMapping("/work-items/{id}")
     @Operation(summary = "Edit a work item", description = "Type and parent cannot change.")
+    @ApiResponse(responseCode = "200", description = "Updated")
+    @ApiResponse(responseCode = "400", description = "Validation failed", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public WorkItemResponse edit(
             @PathVariable Long projectId,
             @PathVariable Long id,
