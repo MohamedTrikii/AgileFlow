@@ -21,6 +21,19 @@ user pages they cannot use.
 | Team members | `/teams/:id` | every signed-in user (linked from the project page) | — |
 | Users | `/users` | an administrator | 403 page |
 
+## Security
+- The guards and the menu are display only. The server keeps the rules: `/api/users/**` needs `ADMIN`,
+  creating a team needs `ADMIN`, and managing members needs an administrator or the team's project
+  manager (US-04).
+- `GET /api/teams` stays readable by every signed-in user. It returns only team names and leadership,
+  and the team page linked from a project needs it.
+- `GET /api/me/project-roles` takes the user id from the token only, so a user can never read another
+  user's roles.
+- The project roles are kept per user id in memory, never in storage. Signing out, or signing in as
+  someone else, loads them again.
+- After sign-in, `returnUrl` must be an internal path. `//host`, `/\host` and absolute URLs send the
+  user to `/`.
+
 ## API
 `GET /api/me/project-roles` → `200 { "projectRoles": ["PROJECT_MANAGER", "DEVELOPER"] }`: the distinct
 roles the caller holds in any team, sorted; `[]` when in no team. `401` without a valid token. Nobody can
