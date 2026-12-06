@@ -1,0 +1,40 @@
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3.5rem 1.5rem;
+  border: 1px dashed var(--af-border);
+  border-radius: 18px;
+  background: var(--af-surface);
+
+  h2 {
+    margin: 1rem 0 0.35rem;
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0 0 1.25rem;
+    max-width: 420px;
+    color: var(--af-muted);
+  }
+}
+
+.illustration {
+  width: 160px;
+  height: 120px;
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+
+  &.error {
+    color: var(--af-danger);
+    background: color-mix(in srgb, var(--af-danger) 10%, white);
+  }
+}

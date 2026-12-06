@@ -1,0 +1,84 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  color: var(--af-muted);
+  text-decoration: none;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    color: var(--af-primary);
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 820px;
+  padding: 1.75rem;
+  border-radius: 18px;
+  border: 1px solid var(--af-border);
+  background: var(--af-surface);
+
+  @media (max-width: 599.98px) {
+    padding: 1.25rem;
+  }
+}
+
+.row {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+
+  .grow {
+    flex: 1 1 200px;
+  }
+
+  .key {
+    flex: 0 1 180px;
+  }
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  border-radius: 10px;
+  color: var(--af-danger);
+  background: color-mix(in srgb, var(--af-danger) 8%, white);
+}
+
+.range-error {
+  margin: -0.5rem 0 0.5rem;
+  font-size: 0.8rem;
+  color: var(--af-danger);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+
+  mat-spinner {
+    display: inline-block;
+    margin-right: 0.5rem;
+    --mat-progress-spinner-active-indicator-color: currentColor;
+  }
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  padding: 4rem 0;
+}
