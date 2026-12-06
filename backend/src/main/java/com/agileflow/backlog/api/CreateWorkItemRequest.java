@@ -28,6 +28,6 @@ public record CreateWorkItemRequest(
         @Schema(example = "MUST") @NotNull(message = "Priority is required") Priority priority) {
 
     public WorkItemContent content() {
-        return new WorkItemContent(title, description, priority);
+        return WorkItemContent.of(title, description, priority);
     }
 }

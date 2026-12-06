@@ -12,7 +12,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class WorkItemTest {
 
-    private static final WorkItemContent CONTENT = new WorkItemContent("  Sprint planning  ", "  ", Priority.MUST);
+    private static final WorkItemContent CONTENT = WorkItemContent.of("  Sprint planning  ", "  ", Priority.MUST);
 
     private static Project project(long id, String key) {
         Project project = new Project(new Team("Core"), new ProjectDetails("AgileFlow", key, null, null, null, null));
@@ -91,7 +91,7 @@ class WorkItemTest {
     @Test
     void priorityIsRequired() {
         assertThatThrownBy(() -> new WorkItem(
-                        project(1, "AGF"), WorkItemType.EPIC, null, new WorkItemContent("Planning", null, null)))
+                        project(1, "AGF"), WorkItemType.EPIC, null, WorkItemContent.of("Planning", null, null)))
                 .isInstanceOf(BusinessRuleException.class)
                 .extracting("field").isEqualTo("priority");
     }
@@ -101,7 +101,7 @@ class WorkItemTest {
         Project project = project(1, "AGF");
         WorkItem feature = new WorkItem(project, WorkItemType.FEATURE, epic(project), CONTENT);
 
-        feature.edit(new WorkItemContent("Renamed", "Why", Priority.COULD));
+        feature.edit(WorkItemContent.of("Renamed", "Why", Priority.COULD));
 
         assertThat(feature.getTitle()).isEqualTo("Renamed");
         assertThat(feature.getDescription()).isEqualTo("Why");
@@ -111,6 +111,6 @@ class WorkItemTest {
     }
 
     private static WorkItemContent content(String title) {
-        return new WorkItemContent(title, null, Priority.SHOULD);
+        return WorkItemContent.of(title, null, Priority.SHOULD);
     }
 }
