@@ -1,4 +1,11 @@
-import { buildTree, priorityLabel, WorkItem } from './backlog.model';
+import {
+  Backlog,
+  buildTree,
+  canEditType,
+  isHalfHourStep,
+  priorityLabel,
+  WorkItem,
+} from './backlog.model';
 
 function item(id: number, type: WorkItem['type'], parentId: number | null): WorkItem {
   return {
@@ -11,6 +18,7 @@ function item(id: number, type: WorkItem['type'], parentId: number | null): Work
     state: 'NEW',
     storyPoints: null,
     acceptanceCriteria: null,
+    remainingHours: null,
     createdAt: '2026-12-06T08:00:00Z',
     updatedAt: '2026-12-06T08:00:00Z',
   };
@@ -38,5 +46,29 @@ describe('buildTree', () => {
 describe('priorityLabel', () => {
   it("shows Won't for WONT", () => {
     expect(priorityLabel('WONT')).toBe("Won't");
+  });
+});
+
+describe('canEditType', () => {
+  const backlog: Backlog = {
+    projectId: 7,
+    projectKey: 'AGF',
+    projectName: 'AgileFlow',
+    canEdit: false,
+    canEditTasks: true,
+    items: [],
+  };
+
+  it('uses canEditTasks for a task and canEdit for every other type', () => {
+    expect(canEditType(backlog, 'TASK')).toBe(true);
+    expect(canEditType(backlog, 'USER_STORY')).toBe(false);
+    expect(canEditType(backlog, 'EPIC')).toBe(false);
+  });
+});
+
+describe('isHalfHourStep', () => {
+  it('accepts whole and half hours only', () => {
+    expect([0, 0.5, 6, 999.5].every(isHalfHourStep)).toBe(true);
+    expect([0.25, 2.1].some(isHalfHourStep)).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import com.agileflow.backlog.api.CreateWorkItemRequest;
 import com.agileflow.backlog.api.UpdateWorkItemRequest;
 import com.agileflow.backlog.api.WorkItemResponse;
 import com.agileflow.backlog.domain.WorkItem;
+import com.agileflow.backlog.domain.WorkItemType;
 import com.agileflow.backlog.infrastructure.WorkItemRepository;
 import com.agileflow.common.error.ForbiddenException;
 import com.agileflow.common.error.NotFoundException;
@@ -18,14 +19,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Backlog use cases (US-07): the members of a project's team read its backlog; an administrator or the
- * team's product owner creates and edits its items.
+ * team's product owner creates and edits its epics, features and user stories; any member of the team
+ * creates and edits its tasks (US-09).
  */
 @Service
 public class BacklogService {
 
     private static final Logger log = LoggerFactory.getLogger(BacklogService.class);
-    private static final String NOT_THE_PRODUCT_OWNER =
-            "Only an administrator or the product owner of this project's team can change its backlog";
+    private static final String NOT_THE_PRODUCT_OWNER = "Only an administrator or the product owner of this "
+            + "project's team can change its epics, features and user stories";
 
     private final WorkItemRepository workItems;
     private final ProjectService projectService;
@@ -35,7 +37,10 @@ public class BacklogService {
         this.projectService = projectService;
     }
 
-    /** Every item of the project's backlog, with whether the actor may edit them. */
+    /**
+     * Every item of the project's backlog, with what the actor may edit. Whoever gets this far sees the
+     * project, so is an administrator or a member of its team: they may edit tasks.
+     */
     @Transactional(readOnly = true)
     public BacklogResponse backlog(Long projectId, AuthenticatedUser actor) {
         Project project = projectService.requireVisibleProject(projectId, actor);
@@ -43,7 +48,8 @@ public class BacklogService {
                 project.getId(),
                 project.getKey(),
                 project.getName(),
-                canEdit(project, actor),
+                isProductOwnerOrAdmin(project, actor),
+                true,
                 workItems.findByProjectIdOrderByIdAsc(projectId).stream().map(WorkItemResponse::from).toList());
     }
 
@@ -58,7 +64,7 @@ public class BacklogService {
     @Transactional
     public WorkItemResponse create(Long projectId, CreateWorkItemRequest request, AuthenticatedUser actor) {
         Project project = projectService.requireVisibleProject(projectId, actor);
-        ensureCanEdit(project, actor);
+        ensureCanEdit(project, request.type(), actor);
         WorkItem parent = request.parentId() == null ? null : findParent(request.parentId());
         WorkItem saved = workItems.saveAndFlush(new WorkItem(project, request.type(), parent, request.content()));
         log.info("Work item created: id={} type={} projectId={} by userId={}",
@@ -66,11 +72,12 @@ public class BacklogService {
         return WorkItemResponse.from(saved);
     }
 
-    /** Edits an item's title, description and priority. */
+    /** Edits an item's content; who may do so depends on its type. */
     @Transactional
     public WorkItemResponse edit(Long projectId, Long id, UpdateWorkItemRequest request, AuthenticatedUser actor) {
-        ensureCanEdit(projectService.requireVisibleProject(projectId, actor), actor);
+        Project project = projectService.requireVisibleProject(projectId, actor);
         WorkItem item = findInProject(projectId, id);
+        ensureCanEdit(project, item.getType(), actor);
         item.edit(request.content());
         return WorkItemResponse.from(workItems.saveAndFlush(item));
     }
@@ -86,13 +93,17 @@ public class BacklogService {
                 .orElseThrow(() -> new NotFoundException("Parent work item " + parentId + " not found"));
     }
 
-    private static void ensureCanEdit(Project project, AuthenticatedUser actor) {
-        if (!canEdit(project, actor)) {
+    /**
+     * The actor already sees the project (an administrator or a team member), which is enough for a task;
+     * any other type needs an administrator or the team's product owner.
+     */
+    private static void ensureCanEdit(Project project, WorkItemType type, AuthenticatedUser actor) {
+        if (type.isOwnedByProductOwner() && !isProductOwnerOrAdmin(project, actor)) {
             throw new ForbiddenException(NOT_THE_PRODUCT_OWNER);
         }
     }
 
-    private static boolean canEdit(Project project, AuthenticatedUser actor) {
+    private static boolean isProductOwnerOrAdmin(Project project, AuthenticatedUser actor) {
         return actor.admin() || project.hasProductOwner(actor.userId());
     }
 }

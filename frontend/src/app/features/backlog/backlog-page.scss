@@ -126,3 +126,13 @@
   color: var(--af-primary);
   background: var(--af-primary-soft);
 }
+
+.hours {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--af-muted);
+  border: 1px solid var(--af-border, currentColor);
+}
