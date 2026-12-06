@@ -13,6 +13,7 @@ export interface TeamSummary {
   readonly id: number;
   readonly name: string;
   readonly memberCount: number;
+  readonly projectManagerId: number | null;
   readonly projectManagerName: string | null;
   readonly productOwnerName: string | null;
   readonly teamLeadName: string | null;

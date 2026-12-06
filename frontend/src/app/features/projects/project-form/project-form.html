@@ -1,0 +1,133 @@
+<a
+  class="back"
+  [routerLink]="editing() && project() ? ['/projects', project()!.id] : ['/projects']"
+>
+  <mat-icon>arrow_back</mat-icon> {{ editing() ? 'Back to the project' : 'Back to projects' }}
+</a>
+
+<section class="page-header">
+  <h1>{{ editing() ? 'Edit project' : 'New project' }}</h1>
+  <p>{{ editing() ? 'Update the project details.' : 'A planning is created with the project.' }}</p>
+</section>
+
+@if (loadError(); as message) {
+  <app-error-state title="Could not load the project" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading"><mat-spinner diameter="36" /></div>
+} @else {
+  <form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    @if (formError(); as message) {
+      <div class="banner" role="alert"><mat-icon>error</mat-icon> {{ message }}</div>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Team</mat-label>
+      <mat-select formControlName="teamId" required>
+        @for (team of teamOptions(); track team.id) {
+          <mat-option [value]="team.id">{{ team.name }}</mat-option>
+        }
+      </mat-select>
+      @if (teamHint(); as hint) {
+        <mat-hint>{{ hint }}</mat-hint>
+      }
+      @if (form.controls.teamId.hasError('required')) {
+        <mat-error>Team is required</mat-error>
+      } @else if (form.controls.teamId.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="row">
+      <mat-form-field appearance="outline" class="grow">
+        <mat-label>Name</mat-label>
+        <input matInput formControlName="name" [maxlength]="limits.nameMax" required />
+        @if (form.controls.name.hasError('required')) {
+          <mat-error>Name is required</mat-error>
+        } @else if (form.controls.name.hasError('minlength')) {
+          <mat-error>At least {{ limits.nameMin }} characters</mat-error>
+        } @else if (form.controls.name.hasError('server')) {
+          <mat-error>{{ form.controls.name.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="key">
+        <mat-label>Key</mat-label>
+        <input matInput formControlName="key" maxlength="10" required (input)="upperCaseKey()" />
+        <mat-hint>e.g. AGF</mat-hint>
+        @if (form.controls.key.hasError('required')) {
+          <mat-error>Key is required</mat-error>
+        } @else if (form.controls.key.hasError('pattern')) {
+          <mat-error>2–10 letters or digits, starting with a letter</mat-error>
+        } @else if (form.controls.key.hasError('server')) {
+          <mat-error>{{ form.controls.key.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Description</mat-label>
+      <textarea
+        matInput
+        formControlName="description"
+        rows="4"
+        [maxlength]="limits.descriptionMax"
+      ></textarea>
+      <mat-hint align="end"
+        >{{ form.controls.description.value.length }} / {{ limits.descriptionMax }}</mat-hint
+      >
+      @if (form.controls.description.hasError('server')) {
+        <mat-error>{{ form.controls.description.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="row">
+      <mat-form-field appearance="outline" class="grow">
+        <mat-label>Status</mat-label>
+        <mat-select formControlName="status">
+          @for (s of statuses; track s.value) {
+            <mat-option [value]="s.value">{{ s.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="grow">
+        <mat-label>Start date</mat-label>
+        <input matInput [matDatepicker]="startPicker" formControlName="startDate" />
+        <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
+        <mat-datepicker #startPicker />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="grow">
+        <mat-label>End date</mat-label>
+        <input
+          matInput
+          [matDatepicker]="endPicker"
+          formControlName="endDate"
+          [min]="form.controls.startDate.value"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
+        <mat-datepicker #endPicker />
+        @if (form.controls.endDate.hasError('server')) {
+          <mat-error>{{ form.controls.endDate.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    @if (form.hasError('dateRange')) {
+      <p class="range-error" role="alert">End date must be on or after the start date.</p>
+    }
+
+    <div class="actions">
+      <a
+        mat-button
+        [routerLink]="editing() && project() ? ['/projects', project()!.id] : ['/projects']"
+        >Cancel</a
+      >
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="18" />
+        }
+        {{ editing() ? 'Save changes' : 'Create project' }}
+      </button>
+    </div>
+  </form>
+}

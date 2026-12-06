@@ -17,6 +17,30 @@ export const routes: Routes = [
         loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
       },
       {
+        path: 'projects',
+        title: 'Projects · AgileFlow',
+        loadComponent: () =>
+          import('./features/projects/project-list/project-list').then((m) => m.ProjectList),
+      },
+      {
+        path: 'projects/new',
+        title: 'New project · AgileFlow',
+        loadComponent: () =>
+          import('./features/projects/project-form/project-form').then((m) => m.ProjectFormPage),
+      },
+      {
+        path: 'projects/:id',
+        title: 'Project · AgileFlow',
+        loadComponent: () =>
+          import('./features/projects/project-detail/project-detail').then((m) => m.ProjectDetail),
+      },
+      {
+        path: 'projects/:id/edit',
+        title: 'Edit project · AgileFlow',
+        loadComponent: () =>
+          import('./features/projects/project-form/project-form').then((m) => m.ProjectFormPage),
+      },
+      {
         path: 'users',
         title: 'Users · AgileFlow',
         loadComponent: () => import('./features/users/users-page').then((m) => m.UsersPage),

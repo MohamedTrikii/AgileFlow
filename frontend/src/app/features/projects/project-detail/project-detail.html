@@ -1,0 +1,62 @@
+<a class="back" routerLink="/projects"><mat-icon>arrow_back</mat-icon> Back to projects</a>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the project" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading" aria-busy="true"><mat-spinner diameter="36" /></div>
+} @else if (project(); as p) {
+  <section class="hero">
+    <div class="hero-main">
+      <div class="badges">
+        <span class="key">{{ p.key }}</span>
+        <app-status-chip [status]="p.status" />
+      </div>
+      <h1>{{ p.name }}</h1>
+    </div>
+    <div class="hero-actions">
+      <a mat-stroked-button [routerLink]="['/projects', p.id, 'edit']"
+        ><mat-icon>edit</mat-icon> Edit</a
+      >
+      <button
+        mat-stroked-button
+        class="danger"
+        type="button"
+        [disabled]="deleting()"
+        (click)="confirmDelete(p)"
+      >
+        <mat-icon>delete</mat-icon> Delete
+      </button>
+    </div>
+  </section>
+
+  <div class="layout">
+    <section class="panel">
+      <h2>Description</h2>
+      @if (p.description) {
+        <p class="description">{{ p.description }}</p>
+      } @else {
+        <p class="muted">No description yet.</p>
+      }
+    </section>
+
+    <aside class="panel">
+      <h2>Details</h2>
+      <dl>
+        <dt>Start date</dt>
+        <dd>{{ (p.startDate | date: 'longDate') ?? 'Not set' }}</dd>
+        <dt>End date</dt>
+        <dd>{{ (p.endDate | date: 'longDate') ?? 'Not set' }}</dd>
+        <dt>Team</dt>
+        <dd>
+          <a [routerLink]="['/teams', p.teamId]">{{ p.teamName }}</a>
+        </dd>
+        <dt>Planning</dt>
+        <dd>Created with the project</dd>
+        <dt>Created</dt>
+        <dd>{{ p.createdAt | date: 'medium' }}</dd>
+        <dt>Last update</dt>
+        <dd>{{ p.updatedAt | date: 'medium' }}</dd>
+      </dl>
+    </aside>
+  </div>
+}
