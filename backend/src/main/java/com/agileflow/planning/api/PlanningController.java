@@ -1,0 +1,61 @@
+package com.agileflow.planning.api;
+
+import com.agileflow.common.error.ApiError;
+import com.agileflow.common.security.AuthenticatedUser;
+import com.agileflow.planning.application.PlanningService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.net.URI;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Endpoints for the planning of a project: its releases (US-14). */
+@RestController
+@RequestMapping("/api/projects/{projectId}")
+@Tag(name = "Planning", description = "Read a project's planning, create its releases")
+public class PlanningController {
+
+    private final PlanningService service;
+
+    public PlanningController(PlanningService service) {
+        this.service = service;
+    }
+
+    /** Returns the planning of the project. */
+    @GetMapping("/planning")
+    @Operation(summary = "Get the planning", description = "The project's releases by start date.")
+    @ApiResponse(responseCode = "200", description = "The planning")
+    @ApiResponse(responseCode = "403", description = "Not a member of the project's team", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public PlanningResponse planning(@PathVariable Long projectId, @AuthenticationPrincipal Jwt jwt) {
+        return service.planning(projectId, AuthenticatedUser.from(jwt));
+    }
+
+    /** Creates a release in the project's planning. */
+    @PostMapping("/releases")
+    @Operation(summary = "Create a release", description = "Inside the project's dates; releases never share a day.")
+    @ApiResponse(responseCode = "201", description = "Created")
+    @ApiResponse(responseCode = "400", description = "Validation failed, end not after start, or a date outside the project's dates", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "403", description = "Not a member of the team, or neither its team lead nor an administrator", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "A release of the project has the same name, or shares a day with this one", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public ResponseEntity<ReleaseResponse> createRelease(
+            @PathVariable Long projectId,
+            @Valid @RequestBody CreateReleaseRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        ReleaseResponse created = service.createRelease(projectId, request, AuthenticatedUser.from(jwt));
+        URI location = URI.create("/api/projects/" + projectId + "/planning");
+        return ResponseEntity.created(location).body(created);
+    }
+}
