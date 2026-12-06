@@ -487,6 +487,35 @@ class BacklogApiIntegrationTest {
     }
 
     @Test
+    void aDeveloperReordersTasksButNotStories() {
+        long storyId = createStory(project);
+        long secondStory = create(story(call(HttpMethod.GET, items(project) + "/" + storyId, null, po)
+                .getBody().get("parentId").asLong(), 2, null));
+        create(task(storyId, 1));
+        long secondTask = create(task(storyId, 2));
+
+        ResponseEntity<JsonNode> taskMoved = move(secondTask, 0, dev);
+        assertThat(taskMoved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(taskMoved.getBody().get(0).get("id").asLong()).isEqualTo(secondTask);
+
+        assertThat(move(secondStory, 0, dev).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(workItems.findById(secondStory).orElseThrow().getRank()).isEqualTo(1);
+    }
+
+    @Test
+    void someoneOutsideTheTeamCannotReorderAnything() {
+        long epicId = createEpic(project);
+        create(item("FEATURE", epicId, "Feature one"));
+        long second = create(item("FEATURE", epicId, "Feature two"));
+        long taskId = create(task(createStory(project), 3));
+
+        assertThat(move(second, 0, outsider).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(move(taskId, 0, outsider).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(workItems.findById(second).orElseThrow().getRank()).isEqualTo(1);
+        assertThat(workItems.findById(taskId).orElseThrow().getRank()).isZero();
+    }
+
+    @Test
     void anItemOfAnotherProjectIsNotFoundThroughThisOne() {
         long otherEpic = call(HttpMethod.POST, items(otherProject), item("EPIC", null, "Elsewhere"), po)
                 .getBody().get("id").asLong();

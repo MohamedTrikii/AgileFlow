@@ -27,6 +27,14 @@ ever shared.
 | Reorder epics, features, user stories | the product owner of the project's team, or an administrator |
 | Reorder tasks | any member of the project's team, or an administrator (as editing tasks, US-09) |
 
+## Security
+- The server checks every move: the item is read from the project in the URL (another project's item is a
+  `404`), and the caller must be allowed to edit its type (`403` otherwise, order unchanged).
+- The group that is locked and renumbered comes from the stored item's parent, never from the request. A
+  caller therefore cannot lock or reorder another project's backlog.
+- The lock lasts only as long as one transaction on one sibling group.
+- A rank that is not an integer, or that overflows one, is a malformed request (`400`).
+
 ## Behaviour (acceptance criteria → tests)
 | # | Given / when | Then |
 |---|---|---|
