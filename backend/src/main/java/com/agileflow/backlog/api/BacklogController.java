@@ -55,10 +55,10 @@ public class BacklogController {
 
     /** Creates a work item under its parent. */
     @PostMapping("/work-items")
-    @Operation(summary = "Create a work item", description = "Epic without parent, feature under an epic (US-10).")
+    @Operation(summary = "Create a work item", description = "Epic without parent, feature under an epic, user story under a feature (US-10).")
     @ApiResponse(responseCode = "201", description = "Created in state NEW")
     @ApiResponse(responseCode = "403", description = "Not an administrator or the team's product owner", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    @ApiResponse(responseCode = "400", description = "Validation failed, wrong parent type (US-10) or parent in another project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "400", description = "Validation failed, wrong parent type (US-10), parent in another project, story points not in 1, 2, 3, 5, 8, 13, or story fields on another type", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "No such project or parent", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<WorkItemResponse> create(
             @PathVariable Long projectId,
@@ -74,7 +74,7 @@ public class BacklogController {
     @Operation(summary = "Edit a work item", description = "Type and parent cannot change.")
     @ApiResponse(responseCode = "200", description = "Updated")
     @ApiResponse(responseCode = "403", description = "Not an administrator or the team's product owner", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    @ApiResponse(responseCode = "400", description = "Validation failed", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "400", description = "Validation failed, story points not in 1, 2, 3, 5, 8, 13, or story fields on another type", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public WorkItemResponse edit(
             @PathVariable Long projectId,

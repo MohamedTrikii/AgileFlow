@@ -19,9 +19,16 @@ public record UpdateWorkItemRequest(
         @Size(max = WorkItem.MAX_DESCRIPTION_LENGTH, message = "Description must be at most 4000 characters")
         String description,
 
-        @NotNull(message = "Priority is required") Priority priority) {
+        @NotNull(message = "Priority is required") Priority priority,
+
+        @Schema(example = "5", description = "User stories only: 1, 2, 3, 5, 8 or 13") Integer storyPoints,
+
+        @Schema(description = "User stories only")
+        @Size(max = WorkItem.MAX_ACCEPTANCE_CRITERIA_LENGTH,
+                message = "Acceptance criteria must be at most 4000 characters")
+        String acceptanceCriteria) {
 
     public WorkItemContent content() {
-        return new WorkItemContent(title, description, priority);
+        return new WorkItemContent(title, description, priority, storyPoints, acceptanceCriteria);
     }
 }
