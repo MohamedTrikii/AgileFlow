@@ -57,15 +57,18 @@ describe('Login', () => {
     expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/projects');
   });
 
-  it('ignores a return URL that points to another site', () => {
-    auth.login.mockReturnValue(of({}));
-    const { type, submit } = setup('//evil.example.com');
-    type('email', 'lead@agileflow.io');
-    type('password', 'pw');
-    submit();
+  it.each(['//evil.example.com', '/\\evil.example.com', 'https://evil.example.com'])(
+    'ignores the return URL %s that points to another site',
+    (returnUrl) => {
+      auth.login.mockReturnValue(of({}));
+      const { type, submit } = setup(returnUrl);
+      type('email', 'lead@agileflow.io');
+      type('password', 'pw');
+      submit();
 
-    expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/');
-  });
+      expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/');
+    },
+  );
 
   it('shows one message for refused credentials', () => {
     auth.login.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
