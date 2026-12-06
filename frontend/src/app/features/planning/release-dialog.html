@@ -26,7 +26,9 @@
       <input matInput [matDatepicker]="startPicker" formControlName="startDate" required />
       <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
       <mat-datepicker #startPicker />
-      @if (form.controls.startDate.hasError('required')) {
+      @if (form.controls.startDate.hasError('matDatepickerParse')) {
+        <mat-error>Not a valid date</mat-error>
+      } @else if (form.controls.startDate.hasError('required')) {
         <mat-error>Start date is required</mat-error>
       } @else if (form.controls.startDate.getError('server'); as msg) {
         <mat-error>{{ msg }}</mat-error>
@@ -44,7 +46,9 @@
       />
       <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
       <mat-datepicker #endPicker />
-      @if (form.controls.endDate.hasError('required')) {
+      @if (form.controls.endDate.hasError('matDatepickerParse')) {
+        <mat-error>Not a valid date</mat-error>
+      } @else if (form.controls.endDate.hasError('required')) {
         <mat-error>End date is required</mat-error>
       } @else if (form.controls.endDate.getError('server'); as msg) {
         <mat-error>{{ msg }}</mat-error>
