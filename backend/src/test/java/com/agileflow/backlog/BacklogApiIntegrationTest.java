@@ -244,6 +244,17 @@ class BacklogApiIntegrationTest {
     }
 
     @Test
+    void onlyTheProductOwnerCreatesStoriesAndCriteriaAreLimitedTo4000Characters() {
+        long featureId = createFeature(project);
+
+        assertThat(call(HttpMethod.POST, items(project), story(featureId, 3, null), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        ResponseEntity<JsonNode> tooLong = call(HttpMethod.POST, items(project), story(featureId, 3, "a".repeat(4001)), po);
+        assertThat(tooLong.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(tooLong.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("acceptanceCriteria");
+    }
+
+    @Test
     void aTeamMemberWhoIsNotTheProductOwnerReadsButCannotCreateOrEdit() {
         long epicId = createEpic(project);
 
