@@ -15,7 +15,11 @@ tasnime ─┘
 2. Une tâche finie est **mergée dans ta branche** avec son nom et son numéro : `US-03 Teams (#18)`.
 3. Tout de suite après, tu ouvres une **PR de ta branche vers `develop`**.
 4. **Un autre membre** relit et merge. Jamais l'auteur.
-5. En fin de sprint, `develop` est mergée dans `main`.
+5. En fin de sprint, `develop` arrive dans `main` par une branche `release/sprint-N` (section 10).
+
+> **Depuis le 6 décembre 2026**, l'équipe a délégué les tâches restantes à Mohamed. Il suit le même chemin
+> (`mohamed` → PR → `develop`). Comme personne d'autre ne peut relire, il merge sa propre PR, seulement
+> quand **toute la CI est verte**. Les branches `amina`, `molka` et `tasnime` restent intactes.
 
 ## 2. Le board
 
@@ -125,7 +129,7 @@ git push
 | Avant-dernier jour | Plus de nouvelle tâche : on finit et on merge |
 | Sprint Review | Démo de `develop` au PO |
 | Retrospective | 3 actions d'amélioration au maximum |
-| Fin du sprint | PR `develop → main`, approuvée par Mohamed |
+| Fin du sprint | Release : `release/sprint-N` → `main`, tag, retour dans `develop` (section 10) |
 
 Une tâche pas finie retourne au backlog.
 
@@ -140,3 +144,28 @@ Une tâche pas finie retourne au backlog.
 | Board à jour avant le Daily | `git push --force`, committer `.env` ou un mot de passe |
 
 En cas de doute : **ne force rien, demande à Mohamed.**
+
+## 10. La release de fin de sprint (Git Flow)
+
+Après la Sprint Review, Mohamed publie l'incrément du sprint N :
+
+```bash
+git switch -c release/sprint-1 origin/develop     # 1. la branche de release part de develop
+git push -u origin release/sprint-1
+gh pr create --base main --head release/sprint-1 \
+  --title "Release Sprint 1 — v0.1.0"             # 2. PR vers main, avec la liste des stories
+# 3. CI verte → merge commit, puis tag sur main
+git switch main && git pull
+git tag -a v0.1.0 -m "Sprint 1"
+git push origin v0.1.0
+gh release create v0.1.0 --notes-file notes.md
+# 4. main revient dans develop, puis on supprime la branche de release
+gh pr create --base develop --head main --title "Back-merge v0.1.0 into develop"
+```
+
+| Sprint | Tag |
+|---|---|
+| Sprint 1 | `v0.1.0` |
+| Sprint 2 | `v0.2.0` |
+
+Sur une branche `release/…` : seulement le document de sprint et des corrections, **jamais** une nouvelle fonctionnalité.
