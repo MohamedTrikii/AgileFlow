@@ -601,6 +601,23 @@ class BacklogApiIntegrationTest {
     }
 
     @Test
+    void onlyTheProductOwnerDecidesWhenAStoryIsReady() {
+        long featureId = createFeature(project);
+        long newStory = create(story(featureId, 5, "Given…"));
+        long readyStory = create(story(featureId, 3, "Given…"));
+        transition(readyStory, "ready", po);
+
+        for (AppUser intruder : List.of(dev, outsider)) {
+            assertThat(transition(newStory, "ready", intruder).getStatusCode())
+                    .as("%s marks Ready", intruder.getEmail()).isEqualTo(HttpStatus.FORBIDDEN);
+            assertThat(transition(readyStory, "back-to-new", intruder).getStatusCode())
+                    .as("%s sends back", intruder.getEmail()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(workItems.findById(newStory).orElseThrow().getState()).isEqualTo(WorkItemState.NEW);
+        assertThat(workItems.findById(readyStory).orElseThrow().getState()).isEqualTo(WorkItemState.READY);
+    }
+
+    @Test
     void anItemOfAnotherProjectCannotBeMarkedReadyThroughThisOne() {
         long otherEpic = call(HttpMethod.POST, items(otherProject), item("EPIC", null, "Elsewhere"), po)
                 .getBody().get("id").asLong();

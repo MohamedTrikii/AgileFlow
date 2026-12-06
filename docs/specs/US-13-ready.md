@@ -55,6 +55,15 @@ criteria, set 13) is refused with the same `409`.
 | Mark Ready, send back to New | the product owner of the project's team, or an administrator |
 | See the states | every member of the team |
 
+## Security
+- The server decides every transition. The caller must see the project (`403`) and be its team's product
+  owner or an administrator (`403`, state unchanged). The item is read from the project in the URL (`404`
+  otherwise).
+- Authorization is checked before the state and the Definition of Ready. A refusal therefore tells someone
+  who is not the product owner nothing about the story.
+- The database enforces the same rules (V10): a story past `NEW` always meets the Definition of Ready, and
+  epics, features and tasks cannot be put in a state they never take, even by a direct SQL write.
+
 ## Behaviour (acceptance criteria → tests)
 | # | Given / when | Then |
 |---|---|---|
