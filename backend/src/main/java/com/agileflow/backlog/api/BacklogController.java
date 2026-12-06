@@ -101,4 +101,29 @@ public class BacklogController {
             @AuthenticationPrincipal Jwt jwt) {
         return service.move(projectId, id, request.rank(), AuthenticatedUser.from(jwt));
     }
+
+    /** New → Ready (US-13). */
+    @PostMapping("/work-items/{id}/ready")
+    @Operation(summary = "Mark a user story Ready",
+            description = "Needs the Definition of Ready: at most 8 story points and acceptance criteria.")
+    @ApiResponse(responseCode = "200", description = "The story, now READY")
+    @ApiResponse(responseCode = "403", description = "Not an administrator or the team's product owner", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Not a user story, not NEW, or the Definition of Ready is not met: fieldErrors names each gap", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public WorkItemResponse markReady(
+            @PathVariable Long projectId, @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.markReady(projectId, id, AuthenticatedUser.from(jwt));
+    }
+
+    /** Ready → New (US-13). */
+    @PostMapping("/work-items/{id}/back-to-new")
+    @Operation(summary = "Send a Ready story back to New")
+    @ApiResponse(responseCode = "200", description = "The story, now NEW")
+    @ApiResponse(responseCode = "403", description = "Not an administrator or the team's product owner", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "The item is not READY", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public WorkItemResponse backToNew(
+            @PathVariable Long projectId, @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.backToNew(projectId, id, AuthenticatedUser.from(jwt));
+    }
 }

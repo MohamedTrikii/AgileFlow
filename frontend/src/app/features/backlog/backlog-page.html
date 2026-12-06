@@ -79,11 +79,20 @@
       }
     </section>
 
-    @if (moveError(); as message) {
-      <p class="banner error" role="alert">
+    @if (actionError(); as failure) {
+      <div class="banner error" role="alert">
         <mat-icon>error</mat-icon>
-        <span>The new order was not saved: {{ message }}</span>
-      </p>
+        <div>
+          <span>{{ failure.title }}: {{ failure.message }}</span>
+          @if (failure.details.length > 0) {
+            <ul class="gaps">
+              @for (detail of failure.details; track detail) {
+                <li>{{ detail }}</li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
     }
 
     @if (tree().length === 0) {
@@ -155,7 +164,23 @@
         >{{ node.item.remainingHours }} h</span
       >
     }
-    <span class="state">{{ node.item.state }}</span>
+    <span class="state" [attr.data-state]="node.item.state">{{ stateLabel(node.item) }}</span>
+    @if (canChangeReadiness(backlog, node.item)) {
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-label]="
+          (node.item.state === 'NEW' ? 'Mark Ready ' : 'Send back to New ') + node.item.title
+        "
+        (click)="toggleReady(node.item)"
+      >
+        @if (node.item.state === 'NEW') {
+          <mat-icon>task_alt</mat-icon> Mark Ready
+        } @else {
+          <mat-icon>undo</mat-icon> Back to New
+        }
+      </button>
+    }
     @if (canMove(backlog, node.item)) {
       <button
         mat-icon-button

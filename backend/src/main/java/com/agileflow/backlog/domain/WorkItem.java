@@ -1,6 +1,8 @@
 package com.agileflow.backlog.domain;
 
+import com.agileflow.common.error.ApiError;
 import com.agileflow.common.error.BusinessRuleException;
+import com.agileflow.common.error.ConflictException;
 import com.agileflow.project.domain.Project;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +19,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -118,12 +121,45 @@ public class WorkItem {
         String criteria = blankToNull(content.acceptanceCriteria());
         checkStoryFields(content.storyPoints(), criteria);
         checkRemainingHours(content.remainingHours());
+        if (state != WorkItemState.NEW) {
+            requireDefinitionOfReady(content.storyPoints(), criteria,
+                    "A story that is " + state + " must keep meeting the Definition of Ready");
+        }
         this.title = normalizeTitle(content.title());
         this.description = blankToNull(content.description());
         this.priority = requirePriority(content.priority());
         this.storyPoints = content.storyPoints();
         this.acceptanceCriteria = criteria;
         this.remainingHours = content.remainingHours();
+    }
+
+    /** New → Ready (US-13): a user story that meets the Definition of Ready. */
+    public void markReady() {
+        if (type != WorkItemType.USER_STORY) {
+            throw new ConflictException("state", "Only a user story can be marked Ready, not " + type.label());
+        }
+        requireState(WorkItemState.NEW, "be marked Ready");
+        requireDefinitionOfReady(storyPoints, acceptanceCriteria, "The story does not meet the Definition of Ready");
+        state = WorkItemState.READY;
+    }
+
+    /** Ready → New (US-13): the story needs more work before it can be planned. */
+    public void backToNew() {
+        requireState(WorkItemState.READY, "go back to New");
+        state = WorkItemState.NEW;
+    }
+
+    private void requireState(WorkItemState expected, String action) {
+        if (state != expected) {
+            throw new ConflictException("state", "Only a " + expected + " item can " + action + "; this one is " + state);
+        }
+    }
+
+    private static void requireDefinitionOfReady(Integer points, String criteria, String message) {
+        List<ApiError.FieldError> gaps = DefinitionOfReady.gaps(points, criteria);
+        if (!gaps.isEmpty()) {
+            throw new ConflictException(message, gaps);
+        }
     }
 
     /** Only a user story is estimated in story points and carries acceptance criteria (US-08). */

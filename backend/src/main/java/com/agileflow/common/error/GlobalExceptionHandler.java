@@ -87,7 +87,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConflictException.class)
     ResponseEntity<ApiError> conflict(ConflictException ex, HttpServletRequest req) {
-        return build(HttpStatus.CONFLICT, ex.getMessage(), req, fieldOf(ex.getField(), ex.getMessage()));
+        return build(HttpStatus.CONFLICT, ex.getMessage(), req, ex.getFieldErrors());
     }
 
     /** Safety net for a unique constraint hit concurrently, after the service-level check passed. */

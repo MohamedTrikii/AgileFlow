@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.agileflow.common.error.BusinessRuleException;
+import com.agileflow.common.error.ConflictException;
 import com.agileflow.project.domain.Project;
 import com.agileflow.project.domain.ProjectDetails;
 import com.agileflow.team.domain.Team;
@@ -273,5 +274,91 @@ class WorkItemTest {
         assertThat(WorkItemType.EPIC.isOwnedByProductOwner()).isTrue();
         assertThat(WorkItemType.FEATURE.isOwnedByProductOwner()).isTrue();
         assertThat(WorkItemType.USER_STORY.isOwnedByProductOwner()).isTrue();
+    }
+
+    // --- US-13: Ready and back to New ---
+
+    private WorkItem storyWith(Integer points, String criteria) {
+        return new WorkItem(project, WorkItemType.USER_STORY, feature, story(points, criteria));
+    }
+
+    @Test
+    void aStoryMeetingTheDefinitionOfReadyBecomesReadyAndCanGoBack() {
+        WorkItem ready = storyWith(5, "Given a ready item");
+
+        ready.markReady();
+        assertThat(ready.getState()).isEqualTo(WorkItemState.READY);
+
+        ready.backToNew();
+        assertThat(ready.getState()).isEqualTo(WorkItemState.NEW);
+    }
+
+    @Test
+    void aStoryMissingPointsAndCriteriaStaysNewAndNamesBothGaps() {
+        WorkItem unready = storyWith(null, null);
+
+        assertThatThrownBy(unready::markReady)
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("The story does not meet the Definition of Ready")
+                .extracting("fieldErrors").asList().extracting("field")
+                .containsExactly("storyPoints", "acceptanceCriteria");
+        assertThat(unready.getState()).isEqualTo(WorkItemState.NEW);
+    }
+
+    @Test
+    void aThirteenPointStoryCannotBeReady() {
+        WorkItem big = storyWith(13, "Given…");
+
+        assertThatThrownBy(big::markReady).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void eachTransitionStartsFromItsOwnState() {
+        WorkItem ready = storyWith(3, "Given…");
+        WorkItem fresh = storyWith(3, "Given…");
+        ready.markReady();
+
+        assertThatThrownBy(ready::markReady)
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Only a NEW item can be marked Ready; this one is READY");
+        assertThatThrownBy(fresh::backToNew)
+                .isInstanceOf(ConflictException.class)
+                .extracting("fieldErrors").asList().extracting("field").containsExactly("state");
+    }
+
+    @Test
+    void onlyAUserStoryCanBeMarkedReady() {
+        WorkItem task = new WorkItem(project, WorkItemType.TASK, userStory(), task("4"));
+
+        assertThatThrownBy(epic::markReady).isInstanceOf(ConflictException.class)
+                .hasMessage("Only a user story can be marked Ready, not an epic");
+        assertThatThrownBy(feature::markReady).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(task::markReady).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void aReadyStoryCannotBeEditedOutOfTheDefinitionOfReady() {
+        WorkItem ready = storyWith(5, "Given a ready item");
+        ready.markReady();
+        WorkItemContent withoutCriteria = story(5, " ");
+        WorkItemContent tooBig = story(13, "Given a ready item");
+
+        assertThatThrownBy(() -> ready.edit(withoutCriteria))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("A story that is READY must keep meeting the Definition of Ready");
+        assertThatThrownBy(() -> ready.edit(tooBig)).isInstanceOf(ConflictException.class);
+        assertThat(ready.getAcceptanceCriteria()).isEqualTo("Given a ready item");
+        assertThat(ready.getStoryPoints()).isEqualTo(5);
+    }
+
+    @Test
+    void aReadyStoryKeepsItsStateWhenEditedWithinTheDefinition() {
+        WorkItem ready = storyWith(5, "Given a ready item");
+        ready.markReady();
+
+        ready.edit(story(8, "Given a bigger item"));
+
+        assertThat(ready.getState()).isEqualTo(WorkItemState.READY);
+        assertThat(ready.getStoryPoints()).isEqualTo(8);
     }
 }

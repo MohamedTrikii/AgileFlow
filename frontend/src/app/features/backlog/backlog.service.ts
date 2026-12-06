@@ -20,6 +20,16 @@ export class BacklogService {
     return this.api.put<WorkItem>(`/projects/${projectId}/work-items/${id}`, payload);
   }
 
+  /** New → Ready for a story meeting the Definition of Ready (US-13). */
+  markReady(projectId: number, id: number): Observable<WorkItem> {
+    return this.api.post<WorkItem>(`/projects/${projectId}/work-items/${id}/ready`, null);
+  }
+
+  /** Ready → New (US-13). */
+  backToNew(projectId: number, id: number): Observable<WorkItem> {
+    return this.api.post<WorkItem>(`/projects/${projectId}/work-items/${id}/back-to-new`, null);
+  }
+
   /** Moves an item among its siblings; answers the whole group in its new order (US-11). */
   move(projectId: number, id: number, rank: number): Observable<WorkItem[]> {
     return this.api.patch<WorkItem[]>(`/projects/${projectId}/work-items/${id}/rank`, { rank });
