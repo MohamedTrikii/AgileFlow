@@ -179,6 +179,70 @@ class BacklogApiIntegrationTest {
                 .isEqualTo(HttpStatus.NOT_FOUND);
     }
 
+    // --- US-08: user stories ---
+
+    private long createFeature(Project p) {
+        long epicId = createEpic(p);
+        return call(HttpMethod.POST, items(p), item("FEATURE", epicId, "Releases"), po).getBody().get("id").asLong();
+    }
+
+    private static Map<String, Object> story(Long featureId, Object points, String criteria) {
+        Map<String, Object> body = item("USER_STORY", featureId, "Plan a sprint");
+        body.put("storyPoints", points);
+        body.put("acceptanceCriteria", criteria);
+        return body;
+    }
+
+    @Test
+    void theProductOwnerCreatesAStoryUnderAFeatureWithPointsAndCriteria() {
+        long featureId = createFeature(project);
+
+        ResponseEntity<JsonNode> created = call(HttpMethod.POST, items(project),
+                story(featureId, 5, "Given a ready item, when planned, then the load grows"), po);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody().get("state").asText()).isEqualTo("NEW");
+        assertThat(created.getBody().get("storyPoints").asInt()).isEqualTo(5);
+        assertThat(created.getBody().get("acceptanceCriteria").asText()).startsWith("Given a ready item");
+    }
+
+    @Test
+    void storyPointsFollowTheFibonacciScale() {
+        long featureId = createFeature(project);
+
+        assertThat(call(HttpMethod.POST, items(project), story(featureId, 13, null), po).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        ResponseEntity<JsonNode> refused = call(HttpMethod.POST, items(project), story(featureId, 4, null), po);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("storyPoints");
+    }
+
+    @Test
+    void aStoryMustSitUnderAFeatureAndOnlyAStoryHasPoints() {
+        long epicId = createEpic(project);
+
+        assertParentRefused(story(epicId, 3, null));
+        Map<String, Object> featureWithPoints = item("FEATURE", epicId, "Releases");
+        featureWithPoints.put("storyPoints", 3);
+        ResponseEntity<JsonNode> refused = call(HttpMethod.POST, items(project), featureWithPoints, po);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("storyPoints");
+    }
+
+    @Test
+    void editingAStoryChangesItsPointsAndCriteria() {
+        long storyId = call(HttpMethod.POST, items(project), story(createFeature(project), null, null), po)
+                .getBody().get("id").asLong();
+        Map<String, Object> changes = new HashMap<>(Map.of("title", "Plan a sprint", "priority", "MUST"));
+        changes.put("storyPoints", 8);
+        changes.put("acceptanceCriteria", "Then the sprint starts");
+
+        ResponseEntity<JsonNode> edited = call(HttpMethod.PUT, items(project) + "/" + storyId, changes, po);
+
+        assertThat(edited.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(edited.getBody().get("storyPoints").asInt()).isEqualTo(8);
+    }
+
     @Test
     void aTeamMemberWhoIsNotTheProductOwnerReadsButCannotCreateOrEdit() {
         long epicId = createEpic(project);

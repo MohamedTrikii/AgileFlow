@@ -46,7 +46,7 @@ describe('WorkItemDialog', () => {
       (el.querySelector('button[type="submit"]') as HTMLButtonElement).click();
       fixture.detectChanges();
     };
-    return { el, type, submit };
+    return { fixture, el, type, submit };
   }
 
   it('creates a feature under its epic with a trimmed title', async () => {
@@ -114,5 +114,42 @@ describe('WorkItemDialog', () => {
     });
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Only the product owner');
     expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('sends the story points and acceptance criteria of a user story', async () => {
+    const feature = { ...epic, id: 2, type: 'FEATURE' as const, parentId: 1, title: 'Releases' };
+    const { fixture, el, type, submit } = await setup({
+      mode: 'create',
+      projectId: 7,
+      type: 'USER_STORY',
+      parent: feature,
+    });
+    service.create.mockReturnValue(of({ ...feature, id: 3, type: 'USER_STORY', parentId: 2 }));
+    const component = fixture.componentInstance as unknown as {
+      form: { controls: { storyPoints: { setValue(v: number): void } } };
+    };
+
+    expect(el.textContent).toContain('Story points');
+    type('title', 'Plan a sprint');
+    type('acceptanceCriteria', '  Given a ready item  ');
+    component.form.controls.storyPoints.setValue(5);
+    submit();
+
+    expect(service.create).toHaveBeenCalledWith(7, {
+      type: 'USER_STORY',
+      parentId: 2,
+      title: 'Plan a sprint',
+      description: null,
+      priority: 'SHOULD',
+      storyPoints: 5,
+      acceptanceCriteria: 'Given a ready item',
+    });
+  });
+
+  it('does not show the story fields for an epic', async () => {
+    const { el } = await setup({ mode: 'create', projectId: 7, type: 'EPIC', parent: null });
+
+    expect(el.textContent).not.toContain('Story points');
+    expect(el.querySelector('[formControlName="acceptanceCriteria"]')).toBeNull();
   });
 });

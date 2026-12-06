@@ -8,11 +8,18 @@ import com.agileflow.project.domain.Project;
 import com.agileflow.project.domain.ProjectDetails;
 import com.agileflow.team.domain.Team;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
+/** Rules of a backlog item: hierarchy and project (US-07, US-10), content limits, user story fields (US-08). */
 class WorkItemTest {
 
     private static final WorkItemContent CONTENT = WorkItemContent.of("  Sprint planning  ", "  ", Priority.MUST);
+
+    private final Project project = project(1, "AGF");
+    private final WorkItem epic = epic(project);
+    private final WorkItem feature = feature(project, epic);
 
     private static Project project(long id, String key) {
         Project project = new Project(new Team("Core"), new ProjectDetails("AgileFlow", key, null, null, null, null));
@@ -26,40 +33,52 @@ class WorkItemTest {
         return epic;
     }
 
+    private static WorkItem feature(Project project, WorkItem epic) {
+        WorkItem feature = new WorkItem(project, WorkItemType.FEATURE, epic, CONTENT);
+        ReflectionTestUtils.setField(feature, "id", 200L);
+        return feature;
+    }
+
+    private static WorkItemContent content(String title) {
+        return WorkItemContent.of(title, null, Priority.SHOULD);
+    }
+
+    private static WorkItemContent story(Integer points, String criteria) {
+        return new WorkItemContent("Plan a sprint", null, Priority.MUST, points, criteria);
+    }
+
+    // --- US-07: epics and features ---
+
     @Test
     void anEpicWithoutParentStartsNewWithItsContentNormalised() {
-        WorkItem epic = new WorkItem(project(1, "AGF"), WorkItemType.EPIC, null, CONTENT);
+        WorkItem created = new WorkItem(project, WorkItemType.EPIC, null, CONTENT);
 
-        assertThat(epic.getTitle()).isEqualTo("Sprint planning");
-        assertThat(epic.getDescription()).isNull();
-        assertThat(epic.getPriority()).isEqualTo(Priority.MUST);
-        assertThat(epic.getState()).isEqualTo(WorkItemState.NEW);
-        assertThat(epic.parentId()).isNull();
+        assertThat(created.getTitle()).isEqualTo("Sprint planning");
+        assertThat(created.getDescription()).isNull();
+        assertThat(created.getPriority()).isEqualTo(Priority.MUST);
+        assertThat(created.getState()).isEqualTo(WorkItemState.NEW);
+        assertThat(created.parentId()).isNull();
     }
 
     @Test
     void aFeatureSitsUnderAnEpicOfTheSameProject() {
-        Project project = project(1, "AGF");
-        WorkItem feature = new WorkItem(project, WorkItemType.FEATURE, epic(project), CONTENT);
-
         assertThat(feature.parentId()).isEqualTo(100L);
     }
 
     @Test
     void anEpicCannotHaveAParent() {
-        Project project = project(1, "AGF");
-
-        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.EPIC, epic(project), CONTENT))
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.EPIC, epic, CONTENT))
                 .isInstanceOf(HierarchyViolationException.class);
     }
 
     @Test
-    void aFeatureNeedsAnEpicParent() {
-        Project project = project(1, "AGF");
-        WorkItem feature = new WorkItem(project, WorkItemType.FEATURE, epic(project), CONTENT);
-
+    void aFeatureWithoutParentIsRefused() {
         assertThatThrownBy(() -> new WorkItem(project, WorkItemType.FEATURE, null, CONTENT))
                 .isInstanceOf(HierarchyViolationException.class);
+    }
+
+    @Test
+    void aFeatureUnderAFeatureIsRefusedWithBothTypesNamed() {
         assertThatThrownBy(() -> new WorkItem(project, WorkItemType.FEATURE, feature, CONTENT))
                 .isInstanceOf(HierarchyViolationException.class)
                 .hasMessage("A feature must be placed under an epic, not under a feature");
@@ -69,38 +88,39 @@ class WorkItemTest {
     void theParentMustBeInTheSameProject() {
         WorkItem otherProjectEpic = epic(project(2, "WEB"));
 
-        assertThatThrownBy(() -> new WorkItem(project(1, "AGF"), WorkItemType.FEATURE, otherProjectEpic, CONTENT))
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.FEATURE, otherProjectEpic, CONTENT))
                 .isInstanceOf(HierarchyViolationException.class)
                 .hasMessage("The parent must be in the same project")
                 .extracting("field").isEqualTo("parentId");
     }
 
     @Test
-    void titleLimitsAreThreeAndTwoHundredCharacters() {
-        Project project = project(1, "AGF");
-
+    void acceptsTitlesOfThreeAndTwoHundredCharacters() {
         assertThat(new WorkItem(project, WorkItemType.EPIC, null, content("abc")).getTitle()).hasSize(3);
         assertThat(new WorkItem(project, WorkItemType.EPIC, null, content("a".repeat(200))).getTitle()).hasSize(200);
-        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.EPIC, null, content("ab")))
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2, 201})
+    void refusesTitlesOfTwoAndTwoHundredOneCharacters(int length) {
+        WorkItemContent tooShortOrLong = content("a".repeat(length));
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.EPIC, null, tooShortOrLong))
                 .isInstanceOf(BusinessRuleException.class)
                 .extracting("field").isEqualTo("title");
-        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.EPIC, null, content("a".repeat(201))))
-                .isInstanceOf(BusinessRuleException.class);
     }
 
     @Test
     void priorityIsRequired() {
-        assertThatThrownBy(() -> new WorkItem(
-                        project(1, "AGF"), WorkItemType.EPIC, null, WorkItemContent.of("Planning", null, null)))
+        WorkItemContent noPriority = WorkItemContent.of("Planning", null, null);
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.EPIC, null, noPriority))
                 .isInstanceOf(BusinessRuleException.class)
                 .extracting("field").isEqualTo("priority");
     }
 
     @Test
     void editChangesTheContentButNotTheTypeOrParent() {
-        Project project = project(1, "AGF");
-        WorkItem feature = new WorkItem(project, WorkItemType.FEATURE, epic(project), CONTENT);
-
         feature.edit(WorkItemContent.of("Renamed", "Why", Priority.COULD));
 
         assertThat(feature.getTitle()).isEqualTo("Renamed");
@@ -110,7 +130,69 @@ class WorkItemTest {
         assertThat(feature.parentId()).isEqualTo(100L);
     }
 
-    private static WorkItemContent content(String title) {
-        return WorkItemContent.of(title, null, Priority.SHOULD);
+    // --- US-08: user stories ---
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 5, 8, 13})
+    void aUserStoryUnderAFeatureAcceptsEveryFibonacciValue(int points) {
+        WorkItem userStory = new WorkItem(project, WorkItemType.USER_STORY, feature, story(points, " Given… "));
+
+        assertThat(userStory.getStoryPoints()).isEqualTo(points);
+        assertThat(userStory.getAcceptanceCriteria()).isEqualTo("Given…");
+        assertThat(userStory.getState()).isEqualTo(WorkItemState.NEW);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4, 21})
+    void refusesStoryPointsOutsideTheScale(int points) {
+        WorkItemContent outOfScale = story(points, null);
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.USER_STORY, feature, outOfScale))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("field").isEqualTo("storyPoints");
+    }
+
+    @Test
+    void aUserStoryMayBeCreatedWithoutPointsOrCriteria() {
+        WorkItem userStory = new WorkItem(project, WorkItemType.USER_STORY, feature, story(null, "  "));
+
+        assertThat(userStory.getStoryPoints()).isNull();
+        assertThat(userStory.getAcceptanceCriteria()).isNull();
+    }
+
+    @Test
+    void aUserStoryUnderAnEpicIsRefused() {
+        WorkItemContent content = story(3, null);
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.USER_STORY, epic, content))
+                .isInstanceOf(HierarchyViolationException.class);
+    }
+
+    @Test
+    void anEpicWithStoryPointsIsRefused() {
+        WorkItemContent withPoints = story(3, null);
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.EPIC, null, withPoints))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("field").isEqualTo("storyPoints");
+    }
+
+    @Test
+    void aFeatureWithAcceptanceCriteriaIsRefused() {
+        WorkItemContent withCriteria = story(null, "Given…");
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.FEATURE, epic, withCriteria))
+                .isInstanceOf(BusinessRuleException.class)
+                .extracting("field").isEqualTo("acceptanceCriteria");
+    }
+
+    @Test
+    void editingAStoryChangesItsPointsAndCriteria() {
+        WorkItem userStory = new WorkItem(project, WorkItemType.USER_STORY, feature, story(null, null));
+
+        userStory.edit(story(8, "Then the sprint starts"));
+
+        assertThat(userStory.getStoryPoints()).isEqualTo(8);
+        assertThat(userStory.getAcceptanceCriteria()).isEqualTo("Then the sprint starts");
     }
 }
