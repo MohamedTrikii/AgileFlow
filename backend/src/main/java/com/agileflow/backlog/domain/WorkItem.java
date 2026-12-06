@@ -17,6 +17,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * An item of a project backlog: epic, feature, user story or task (US-07). Its type and parent are
@@ -29,6 +30,9 @@ public class WorkItem {
     public static final int MIN_TITLE_LENGTH = 3;
     public static final int MAX_TITLE_LENGTH = 200;
     public static final int MAX_DESCRIPTION_LENGTH = 4000;
+    public static final int MAX_ACCEPTANCE_CRITERIA_LENGTH = 4000;
+    /** Fibonacci scale; above 8 the team splits the story (Definition of Ready). */
+    public static final Set<Integer> STORY_POINTS = Set.of(1, 2, 3, 5, 8, 13);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -60,6 +64,12 @@ public class WorkItem {
     @Column(nullable = false, length = 20)
     private WorkItemState state = WorkItemState.NEW;
 
+    @Column(name = "story_points")
+    private Integer storyPoints;
+
+    @Column(name = "acceptance_criteria", length = MAX_ACCEPTANCE_CRITERIA_LENGTH)
+    private String acceptanceCriteria;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -85,16 +95,36 @@ public class WorkItem {
         apply(content);
     }
 
-    /** Replaces the title, description and priority; type and parent never change. */
+    /** Replaces the editable fields; type and parent never change. */
     public void edit(WorkItemContent content) {
         apply(content);
     }
 
     private void apply(WorkItemContent content) {
         Objects.requireNonNull(content, "content");
+        String criteria = blankToNull(content.acceptanceCriteria());
+        checkStoryFields(content.storyPoints(), criteria);
         this.title = normalizeTitle(content.title());
         this.description = blankToNull(content.description());
         this.priority = requirePriority(content.priority());
+        this.storyPoints = content.storyPoints();
+        this.acceptanceCriteria = criteria;
+    }
+
+    /** Only a user story is estimated in story points and carries acceptance criteria (US-08). */
+    private void checkStoryFields(Integer points, String criteria) {
+        if (type != WorkItemType.USER_STORY) {
+            if (points != null) {
+                throw new BusinessRuleException("storyPoints", "Only a user story has story points");
+            }
+            if (criteria != null) {
+                throw new BusinessRuleException("acceptanceCriteria", "Only a user story has acceptance criteria");
+            }
+            return;
+        }
+        if (points != null && !STORY_POINTS.contains(points)) {
+            throw new BusinessRuleException("storyPoints", "Story points must be one of 1, 2, 3, 5, 8, 13");
+        }
     }
 
     /** Whether this item is in the backlog of {@code other}. */
@@ -164,6 +194,14 @@ public class WorkItem {
 
     public WorkItemState getState() {
         return state;
+    }
+
+    public Integer getStoryPoints() {
+        return storyPoints;
+    }
+
+    public String getAcceptanceCriteria() {
+        return acceptanceCriteria;
     }
 
     public Instant getCreatedAt() {

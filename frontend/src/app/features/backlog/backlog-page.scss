@@ -114,3 +114,15 @@
   color: var(--af-muted);
   font-size: 0.875rem;
 }
+
+.points {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--af-primary);
+  background: var(--af-primary-soft);
+}
