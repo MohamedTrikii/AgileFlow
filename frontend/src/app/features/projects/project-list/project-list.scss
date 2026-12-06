@@ -1,0 +1,134 @@
+.header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+
+  .search {
+    flex: 1 1 280px;
+    max-width: 420px;
+  }
+}
+
+.progress {
+  height: 4px;
+  margin-bottom: 1rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 170px;
+  padding: 1.25rem;
+  border-radius: 16px;
+  border: 1px solid var(--af-border);
+  background: var(--af-surface);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  &:not(.skeleton):hover,
+  &:not(.skeleton):focus-visible {
+    border-color: color-mix(in srgb, var(--af-primary) 45%, white);
+    box-shadow: 0 8px 24px -12px rgb(91 75 219 / 0.35);
+    transform: translateY(-2px);
+    outline: none;
+  }
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--af-primary);
+  background: var(--af-primary-soft);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.name {
+  margin: 0.25rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.description {
+  margin: 0;
+  flex: 1;
+  color: var(--af-muted);
+  font-size: 0.875rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--af-muted);
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Loading skeleton */
+.sk {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eef0f6 25%, #f7f8fb 50%, #eef0f6 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite;
+}
+
+.sk-title {
+  width: 60%;
+  height: 18px;
+  margin: 0.5rem 0;
+}
+
+.sk-line {
+  width: 100%;
+  height: 12px;
+
+  &.short {
+    width: 40%;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
