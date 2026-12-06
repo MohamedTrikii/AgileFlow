@@ -128,12 +128,16 @@ public class Team {
     }
 
     public boolean isProjectManager(Long userId) {
-        if (userId == null) {
+        return holds(userId, ProjectRole.PROJECT_MANAGER);
+    }
+
+    /** Whether the user is a member of this team with {@code role}. */
+    public boolean holds(Long userId, ProjectRole role) {
+        if (userId == null || role == null) {
             return false;
         }
         return members.stream()
-                .anyMatch(m -> Objects.equals(m.getUser().getId(), userId)
-                        && m.getProjectRole() == ProjectRole.PROJECT_MANAGER);
+                .anyMatch(m -> Objects.equals(m.getUser().getId(), userId) && m.getProjectRole() == role);
     }
 
     public Optional<TeamMember> findMemberByUserId(Long userId) {
