@@ -1,0 +1,68 @@
+package com.agileflow.backlog.api;
+
+import com.agileflow.backlog.application.BacklogService;
+import com.agileflow.common.security.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.net.URI;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Endpoints for the backlog of a project: epics, features and later stories and tasks (US-07). */
+@RestController
+@RequestMapping("/api/projects/{projectId}")
+@Tag(name = "Backlog", description = "Read a project's backlog, create and edit its work items")
+public class BacklogController {
+
+    private final BacklogService service;
+
+    public BacklogController(BacklogService service) {
+        this.service = service;
+    }
+
+    /** Returns the whole backlog of the project. */
+    @GetMapping("/backlog")
+    @Operation(summary = "Get the backlog", description = "Every work item of the project; each names its parent.")
+    public BacklogResponse backlog(@PathVariable Long projectId, @AuthenticationPrincipal Jwt jwt) {
+        return service.backlog(projectId, AuthenticatedUser.from(jwt));
+    }
+
+    /** Returns one work item. */
+    @GetMapping("/work-items/{id}")
+    @Operation(summary = "Get a work item")
+    public WorkItemResponse get(@PathVariable Long projectId, @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.get(projectId, id, AuthenticatedUser.from(jwt));
+    }
+
+    /** Creates a work item under its parent. */
+    @PostMapping("/work-items")
+    @Operation(summary = "Create a work item", description = "Epic without parent, feature under an epic (US-10).")
+    public ResponseEntity<WorkItemResponse> create(
+            @PathVariable Long projectId,
+            @Valid @RequestBody CreateWorkItemRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        WorkItemResponse created = service.create(projectId, request, AuthenticatedUser.from(jwt));
+        URI location = URI.create("/api/projects/" + projectId + "/work-items/" + created.id());
+        return ResponseEntity.created(location).body(created);
+    }
+
+    /** Edits a work item's title, description and priority. */
+    @PutMapping("/work-items/{id}")
+    @Operation(summary = "Edit a work item", description = "Type and parent cannot change.")
+    public WorkItemResponse edit(
+            @PathVariable Long projectId,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateWorkItemRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.edit(projectId, id, request, AuthenticatedUser.from(jwt));
+    }
+}
