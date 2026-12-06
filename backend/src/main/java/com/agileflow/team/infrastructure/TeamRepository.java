@@ -1,5 +1,6 @@
 package com.agileflow.team.infrastructure;
 
+import com.agileflow.team.domain.ProjectRole;
 import com.agileflow.team.domain.Team;
 import java.util.List;
 import java.util.Optional;
@@ -20,4 +21,7 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
 
     @Query("select m.team.id from TeamMember m where m.user.id = :userId")
     List<Long> findTeamIdsByMemberUserId(@Param("userId") Long userId);
+
+    @Query("select distinct m.projectRole from TeamMember m where m.user.id = :userId")
+    List<ProjectRole> findProjectRolesByMemberUserId(@Param("userId") Long userId);
 }
