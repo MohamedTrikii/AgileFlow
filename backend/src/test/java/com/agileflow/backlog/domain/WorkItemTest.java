@@ -7,12 +7,13 @@ import com.agileflow.common.error.BusinessRuleException;
 import com.agileflow.project.domain.Project;
 import com.agileflow.project.domain.ProjectDetails;
 import com.agileflow.team.domain.Team;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** Rules of a backlog item: hierarchy and project (US-07, US-10), content limits, user story fields (US-08). */
+/** Rules of a backlog item: hierarchy and project (US-07, US-10), content limits, story fields (US-08), tasks (US-09). */
 class WorkItemTest {
 
     private static final WorkItemContent CONTENT = WorkItemContent.of("  Sprint planning  ", "  ", Priority.MUST);
@@ -45,6 +46,15 @@ class WorkItemTest {
 
     private static WorkItemContent story(Integer points, String criteria) {
         return new WorkItemContent("Plan a sprint", null, Priority.MUST, points, criteria, null);
+    }
+
+    private static WorkItemContent task(String hours) {
+        return new WorkItemContent("Write the migration", null, Priority.MUST, null, null,
+                hours == null ? null : new BigDecimal(hours));
+    }
+
+    private WorkItem userStory() {
+        return new WorkItem(project, WorkItemType.USER_STORY, feature, story(null, null));
     }
 
     // --- US-07: epics and features ---
@@ -194,5 +204,74 @@ class WorkItemTest {
 
         assertThat(userStory.getStoryPoints()).isEqualTo(8);
         assertThat(userStory.getAcceptanceCriteria()).isEqualTo("Then the sprint starts");
+    }
+
+    // --- US-09: tasks ---
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "0.5", "6", "999.5"})
+    void aTaskUnderAUserStoryAcceptsHoursFromZeroTo999AndAHalf(String hours) {
+        WorkItem task = new WorkItem(project, WorkItemType.TASK, userStory(), task(hours));
+
+        assertThat(task.getRemainingHours()).isEqualByComparingTo(hours);
+        assertThat(task.getState()).isEqualTo(WorkItemState.NEW);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "-0.5", "1000", "2.25", "0.1", "1E-999999999", "1E+999999999"})
+    void refusesHoursOutOfRangeOrNotInHalfHourSteps(String hours) {
+        WorkItem parent = userStory();
+        WorkItemContent invalid = task(hours);
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.TASK, parent, invalid))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Remaining hours must be between 0 and 999.5, in steps of 0.5")
+                .extracting("field").isEqualTo("remainingHours");
+    }
+
+    @Test
+    void aTaskWithoutRemainingHoursIsRefused() {
+        WorkItem parent = userStory();
+        WorkItemContent noHours = task(null);
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.TASK, parent, noHours))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Remaining hours are required for a task")
+                .extracting("field").isEqualTo("remainingHours");
+    }
+
+    @Test
+    void aUserStoryWithRemainingHoursIsRefused() {
+        WorkItemContent withHours = task("6");
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.USER_STORY, feature, withHours))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Only a task has remaining hours")
+                .extracting("field").isEqualTo("remainingHours");
+    }
+
+    @Test
+    void aTaskUnderAFeatureIsRefused() {
+        WorkItemContent content = task("6");
+
+        assertThatThrownBy(() -> new WorkItem(project, WorkItemType.TASK, feature, content))
+                .isInstanceOf(HierarchyViolationException.class);
+    }
+
+    @Test
+    void editingATaskChangesItsRemainingHours() {
+        WorkItem task = new WorkItem(project, WorkItemType.TASK, userStory(), task("6"));
+
+        task.edit(task("2.5"));
+
+        assertThat(task.getRemainingHours()).isEqualByComparingTo("2.5");
+    }
+
+    @Test
+    void onlyTasksAreOutsideTheProductOwnersHands() {
+        assertThat(WorkItemType.TASK.isOwnedByProductOwner()).isFalse();
+        assertThat(WorkItemType.EPIC.isOwnedByProductOwner()).isTrue();
+        assertThat(WorkItemType.FEATURE.isOwnedByProductOwner()).isTrue();
+        assertThat(WorkItemType.USER_STORY.isOwnedByProductOwner()).isTrue();
     }
 }

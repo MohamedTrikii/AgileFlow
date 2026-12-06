@@ -156,4 +156,73 @@ describe('WorkItemDialog', () => {
     expect(el.textContent).not.toContain('Story points');
     expect(el.querySelector('[formControlName="acceptanceCriteria"]')).toBeNull();
   });
+
+  describe('task (US-09)', () => {
+    const userStory = {
+      ...epic,
+      id: 3,
+      type: 'USER_STORY' as const,
+      parentId: 2,
+      title: 'Plan a sprint',
+    };
+    const createTask = () =>
+      setup({ mode: 'create', projectId: 7, type: 'TASK', parent: userStory });
+
+    it('sends the remaining hours of a task under its story', async () => {
+      const { el, type, submit } = await createTask();
+      service.create.mockReturnValue(of({ ...epic, id: 4, type: 'TASK', remainingHours: 6 }));
+
+      expect(el.textContent).toContain('New task');
+      expect(el.textContent).not.toContain('Story points');
+      type('title', 'Write the migration');
+      type('remainingHours', '6');
+      submit();
+
+      expect(service.create).toHaveBeenCalledWith(7, {
+        type: 'TASK',
+        parentId: 3,
+        title: 'Write the migration',
+        description: null,
+        priority: 'SHOULD',
+        storyPoints: null,
+        acceptanceCriteria: null,
+        remainingHours: 6,
+      });
+    });
+
+    it('requires the remaining hours', async () => {
+      const { el, type, submit } = await createTask();
+      type('title', 'Write the migration');
+      submit();
+
+      expect(service.create).not.toHaveBeenCalled();
+      expect(el.textContent).toContain('Remaining hours are required');
+    });
+
+    it.each([
+      ['-1', 'Between 0 and 999.5 hours'],
+      ['1000', 'Between 0 and 999.5 hours'],
+      ['2.25', 'Use steps of 0.5 hour'],
+    ])('refuses %s hours', async (hours, message) => {
+      const { el, type, submit } = await createTask();
+      type('title', 'Write the migration');
+      type('remainingHours', hours);
+      submit();
+
+      expect(service.create).not.toHaveBeenCalled();
+      expect(el.textContent).toContain(message);
+    });
+
+    it('does not ask for hours on a user story', async () => {
+      const feature = { ...epic, id: 2, type: 'FEATURE' as const, parentId: 1 };
+      const { el } = await setup({
+        mode: 'create',
+        projectId: 7,
+        type: 'USER_STORY',
+        parent: feature,
+      });
+
+      expect(el.querySelector('[formControlName="remainingHours"]')).toBeNull();
+    });
+  });
 });
