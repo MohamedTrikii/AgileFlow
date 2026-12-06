@@ -29,6 +29,6 @@ public record UpdateWorkItemRequest(
         String acceptanceCriteria) {
 
     public WorkItemContent content() {
-        return new WorkItemContent(title, description, priority, storyPoints, acceptanceCriteria);
+        return new WorkItemContent(title, description, priority, storyPoints, acceptanceCriteria, null);
     }
 }

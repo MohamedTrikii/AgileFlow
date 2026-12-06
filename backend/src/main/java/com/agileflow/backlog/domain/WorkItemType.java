@@ -27,6 +27,14 @@ public enum WorkItemType {
         return allowedParent == parent;
     }
 
+    /**
+     * Whether only the product owner (or an administrator) creates and edits items of this type. Tasks are
+     * not: any team member splits a story into tasks (US-09).
+     */
+    public boolean isOwnedByProductOwner() {
+        return this != TASK;
+    }
+
     /** Lower-case name with its article, for messages: "a user story". */
     public String label() {
         return label;

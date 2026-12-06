@@ -35,6 +35,6 @@ public record CreateWorkItemRequest(
         String acceptanceCriteria) {
 
     public WorkItemContent content() {
-        return new WorkItemContent(title, description, priority, storyPoints, acceptanceCriteria);
+        return new WorkItemContent(title, description, priority, storyPoints, acceptanceCriteria, null);
     }
 }

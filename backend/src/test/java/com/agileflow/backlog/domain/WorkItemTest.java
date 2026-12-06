@@ -44,7 +44,7 @@ class WorkItemTest {
     }
 
     private static WorkItemContent story(Integer points, String criteria) {
-        return new WorkItemContent("Plan a sprint", null, Priority.MUST, points, criteria);
+        return new WorkItemContent("Plan a sprint", null, Priority.MUST, points, criteria, null);
     }
 
     // --- US-07: epics and features ---
