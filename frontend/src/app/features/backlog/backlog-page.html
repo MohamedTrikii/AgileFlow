@@ -12,7 +12,7 @@
   <section class="page-header header-row">
     <div>
       <h1>Backlog · {{ b.projectKey }}</h1>
-      <p>{{ b.projectName }} — epics and their features.</p>
+      <p>{{ b.projectName }} — epics, features and user stories.</p>
     </div>
     @if (b.canEdit) {
       <button mat-flat-button type="button" (click)="createEpic()">
@@ -40,66 +40,81 @@
     <ul class="tree" aria-label="Backlog">
       @for (epic of tree(); track epic.item.id) {
         <li class="panel epic">
-          <div class="row">
-            <span class="type epic-type">Epic</span>
-            <span class="title">{{ epic.item.title }}</span>
-            <span class="priority" [attr.data-priority]="epic.item.priority">{{
-              priorityLabel(epic.item.priority)
-            }}</span>
-            <span class="state">{{ epic.item.state }}</span>
-            @if (b.canEdit) {
-              <button
-                mat-icon-button
-                type="button"
-                matTooltip="Edit the epic"
-                [attr.aria-label]="'Edit epic ' + epic.item.title"
-                (click)="edit(epic.item)"
-              >
-                <mat-icon>edit</mat-icon>
-              </button>
-              <button
-                mat-stroked-button
-                type="button"
-                [attr.aria-label]="'Add a feature to ' + epic.item.title"
-                (click)="createChild(epic.item, 'FEATURE')"
-              >
-                <mat-icon>add</mat-icon> Feature
-              </button>
-            }
-          </div>
+          <ng-container
+            *ngTemplateOutlet="itemRow; context: { $implicit: epic, canEdit: b.canEdit }"
+          />
           @if (epic.item.description) {
             <p class="description">{{ epic.item.description }}</p>
           }
-
           @if (epic.children.length === 0) {
             <p class="muted">No feature yet.</p>
           } @else {
-            <ul class="children">
-              @for (feature of epic.children; track feature.item.id) {
-                <li class="row child">
-                  <span class="type">Feature</span>
-                  <span class="title">{{ feature.item.title }}</span>
-                  <span class="priority" [attr.data-priority]="feature.item.priority">{{
-                    priorityLabel(feature.item.priority)
-                  }}</span>
-                  <span class="state">{{ feature.item.state }}</span>
-                  @if (b.canEdit) {
-                    <button
-                      mat-icon-button
-                      type="button"
-                      matTooltip="Edit the feature"
-                      [attr.aria-label]="'Edit feature ' + feature.item.title"
-                      (click)="edit(feature.item)"
-                    >
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                  }
-                </li>
-              }
-            </ul>
+            <ng-container
+              *ngTemplateOutlet="children; context: { $implicit: epic, canEdit: b.canEdit }"
+            />
           }
         </li>
       }
     </ul>
   }
 }
+
+<!-- One line of the tree: type, title, priority, points, state and the actions. -->
+<ng-template #itemRow let-node let-canEdit="canEdit">
+  <div class="row">
+    <span class="type" [class.epic-type]="node.item.type === 'EPIC'">{{
+      typeLabel(node.item.type)
+    }}</span>
+    <span class="title">{{ node.item.title }}</span>
+    <span class="priority" [attr.data-priority]="node.item.priority">{{
+      priorityLabel(node.item.priority)
+    }}</span>
+    @if (node.item.type === 'USER_STORY') {
+      <span class="points" [attr.aria-label]="pointsLabel(node.item)">{{
+        node.item.storyPoints ?? '?'
+      }}</span>
+    }
+    <span class="state">{{ node.item.state }}</span>
+    @if (canEdit) {
+      <button
+        mat-icon-button
+        type="button"
+        [matTooltip]="'Edit the ' + typeLabel(node.item.type).toLowerCase()"
+        [attr.aria-label]="
+          'Edit ' + typeLabel(node.item.type).toLowerCase() + ' ' + node.item.title
+        "
+        (click)="edit(node.item)"
+      >
+        <mat-icon>edit</mat-icon>
+      </button>
+      @if (childType(node.item); as child) {
+        <button
+          mat-stroked-button
+          type="button"
+          [attr.aria-label]="'Add a ' + typeLabel(child).toLowerCase() + ' to ' + node.item.title"
+          (click)="createChild(node.item, child)"
+        >
+          <mat-icon>add</mat-icon> {{ typeLabel(child) }}
+        </button>
+      }
+    }
+  </div>
+</ng-template>
+
+<!-- The children of a node, each with its own children: one template for every level. -->
+<ng-template #children let-node let-canEdit="canEdit">
+  <ul class="children">
+    @for (child of node.children; track child.item.id) {
+      <li class="child">
+        <ng-container
+          *ngTemplateOutlet="itemRow; context: { $implicit: child, canEdit: canEdit }"
+        />
+        @if (child.children.length > 0) {
+          <ng-container
+            *ngTemplateOutlet="children; context: { $implicit: child, canEdit: canEdit }"
+          />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>

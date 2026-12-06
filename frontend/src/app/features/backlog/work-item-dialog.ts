@@ -10,12 +10,15 @@ import { MatSelectModule } from '@angular/material/select';
 import { Observable } from 'rxjs';
 import { applyFieldErrors, errorMessage, toApiError } from '../../core/api/api-error';
 import {
+  ACCEPTANCE_CRITERIA_MAX,
   DESCRIPTION_MAX,
   Priority,
+  STORY_POINTS,
   PRIORITIES,
   TITLE_MAX,
   TITLE_MIN,
   TYPE_LABELS,
+  UpdateWorkItemPayload,
   WorkItem,
   WorkItemType,
 } from './backlog.model';
@@ -52,24 +55,30 @@ export class WorkItemDialog {
   private readonly dialogRef = inject<MatDialogRef<WorkItemDialog, WorkItem>>(MatDialogRef);
   protected readonly data = inject<WorkItemDialogData>(MAT_DIALOG_DATA);
 
+  private readonly initial = this.data.mode === 'edit' ? this.data.item : null;
+
+  protected readonly itemType: WorkItemType =
+    this.data.mode === 'edit' ? this.data.item.type : this.data.type;
+  /** Story points and acceptance criteria only exist on a user story (US-08). */
+  protected readonly isStory = this.itemType === 'USER_STORY';
+
   protected readonly priorities = PRIORITIES;
+  protected readonly storyPoints = STORY_POINTS;
   protected readonly limits = {
     titleMin: TITLE_MIN,
     titleMax: TITLE_MAX,
     descriptionMax: DESCRIPTION_MAX,
+    criteriaMax: ACCEPTANCE_CRITERIA_MAX,
   };
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
 
-  protected readonly heading =
-    this.data.mode === 'edit'
-      ? `Edit ${TYPE_LABELS[this.data.item.type].toLowerCase()}`
-      : `New ${TYPE_LABELS[this.data.type].toLowerCase()}`;
+  protected readonly heading = `${this.initial ? 'Edit' : 'New'} ${TYPE_LABELS[this.itemType].toLowerCase()}`;
   protected readonly parentTitle =
     this.data.mode === 'create' ? (this.data.parent?.title ?? null) : null;
 
   protected readonly form = new FormGroup({
-    title: new FormControl(this.data.mode === 'edit' ? this.data.item.title : '', {
+    title: new FormControl(this.initial?.title ?? '', {
       nonNullable: true,
       validators: [
         Validators.required,
@@ -77,20 +86,19 @@ export class WorkItemDialog {
         Validators.maxLength(TITLE_MAX),
       ],
     }),
-    description: new FormControl(
-      this.data.mode === 'edit' ? (this.data.item.description ?? '') : '',
-      {
-        nonNullable: true,
-        validators: [Validators.maxLength(DESCRIPTION_MAX)],
-      },
-    ),
-    priority: new FormControl<Priority>(
-      this.data.mode === 'edit' ? this.data.item.priority : 'SHOULD',
-      {
-        nonNullable: true,
-        validators: [Validators.required],
-      },
-    ),
+    description: new FormControl(this.initial?.description ?? '', {
+      nonNullable: true,
+      validators: [Validators.maxLength(DESCRIPTION_MAX)],
+    }),
+    priority: new FormControl<Priority>(this.initial?.priority ?? 'SHOULD', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+    storyPoints: new FormControl<number | null>(this.initial?.storyPoints ?? null),
+    acceptanceCriteria: new FormControl(this.initial?.acceptanceCriteria ?? '', {
+      nonNullable: true,
+      validators: [Validators.maxLength(ACCEPTANCE_CRITERIA_MAX)],
+    }),
   });
 
   protected save(): void {
@@ -113,12 +121,7 @@ export class WorkItemDialog {
   }
 
   private save$(): Observable<WorkItem> {
-    const v = this.form.getRawValue();
-    const content = {
-      title: v.title.trim(),
-      description: v.description.trim() || null,
-      priority: v.priority,
-    };
+    const content = this.content();
     const data = this.data;
     if (data.mode === 'edit') {
       return this.service.update(data.projectId, data.item.id, content);
@@ -128,5 +131,16 @@ export class WorkItemDialog {
       type: data.type,
       parentId: data.parent?.id ?? null,
     });
+  }
+
+  private content(): UpdateWorkItemPayload {
+    const v = this.form.getRawValue();
+    return {
+      title: v.title.trim(),
+      description: v.description.trim() || null,
+      priority: v.priority,
+      storyPoints: this.isStory ? v.storyPoints : null,
+      acceptanceCriteria: this.isStory ? v.acceptanceCriteria.trim() || null : null,
+    };
   }
 }

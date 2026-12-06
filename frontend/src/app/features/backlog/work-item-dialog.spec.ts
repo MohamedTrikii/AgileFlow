@@ -14,6 +14,8 @@ const epic: WorkItem = {
   description: null,
   priority: 'MUST',
   state: 'NEW',
+  storyPoints: null,
+  acceptanceCriteria: null,
   createdAt: '2026-12-06T08:00:00Z',
   updatedAt: '2026-12-06T08:00:00Z',
 };
@@ -68,6 +70,8 @@ describe('WorkItemDialog', () => {
       title: 'Releases',
       description: null,
       priority: 'SHOULD',
+      storyPoints: null,
+      acceptanceCriteria: null,
     });
     expect(dialogRef.close).toHaveBeenCalledWith(saved);
   });
@@ -105,6 +109,8 @@ describe('WorkItemDialog', () => {
       title: 'Sprint planning',
       description: null,
       priority: 'MUST',
+      storyPoints: null,
+      acceptanceCriteria: null,
     });
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Only the product owner');
     expect(dialogRef.close).not.toHaveBeenCalled();

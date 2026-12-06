@@ -16,6 +16,8 @@ public record WorkItemResponse(
         String description,
         @Schema(example = "MUST") Priority priority,
         @Schema(example = "NEW") WorkItemState state,
+        @Schema(example = "5", description = "User stories only") Integer storyPoints,
+        @Schema(description = "User stories only") String acceptanceCriteria,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -28,6 +30,8 @@ public record WorkItemResponse(
                 item.getDescription(),
                 item.getPriority(),
                 item.getState(),
+                item.getStoryPoints(),
+                item.getAcceptanceCriteria(),
                 item.getCreatedAt(),
                 item.getUpdatedAt());
     }
