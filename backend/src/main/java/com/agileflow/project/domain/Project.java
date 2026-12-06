@@ -119,6 +119,11 @@ public class Project {
         return team.holds(userId, ProjectRole.PRODUCT_OWNER);
     }
 
+    /** Whether the user is the team lead of this project's team (plans its releases, US-14). */
+    public boolean hasTeamLead(Long userId) {
+        return team.holds(userId, ProjectRole.TEAM_LEAD);
+    }
+
     /** Whether the user may see this project: a member of its team. */
     public boolean isVisibleTo(Long userId) {
         return team.findMemberByUserId(userId).isPresent();

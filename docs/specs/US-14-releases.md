@@ -4,15 +4,15 @@
 **Owner:** Mohamed (delegated by Amina) · **Sprint 2** · 2 pts · Epic E5 Sprint planning
 
 ## Scope
-In: the `release` table under a project's planning, creating releases, the planning page of a project
-listing its releases.
+In: the `project_release` table (RELEASE is an SQL keyword) under a project's planning, creating releases,
+the planning page of a project listing its releases.
 Out: sprints inside a release (US-15), editing or deleting a release (later, when a release can hold work).
 
-## Data — `release`
+## Data — `project_release`
 | Field | Rule |
 |---|---|
 | `name` | required, 3–80 characters, trimmed; unique in the project, case ignored (`409`) |
-| `startDate`, `endDate` | required; `endDate` strictly after `startDate` |
+| `startDate`, `endDate` | required, between 2000-01-01 and 2999-12-31; `endDate` strictly after `startDate` |
 | — | inside the project's dates when the project has them |
 | — | the releases of a project never overlap (`409`): a release ends before the next one starts |
 
