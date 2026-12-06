@@ -11,6 +11,10 @@ export interface WorkItem {
   readonly description: string | null;
   readonly priority: Priority;
   readonly state: WorkItemState;
+  /** User stories only. */
+  readonly storyPoints: number | null;
+  /** User stories only. */
+  readonly acceptanceCriteria: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -24,18 +28,19 @@ export interface Backlog {
   readonly items: readonly WorkItem[];
 }
 
-export interface CreateWorkItemPayload {
-  readonly type: WorkItemType;
-  readonly parentId: number | null;
-  readonly title: string;
-  readonly description: string | null;
-  readonly priority: Priority;
-}
-
 export interface UpdateWorkItemPayload {
   readonly title: string;
   readonly description: string | null;
   readonly priority: Priority;
+  /** User stories only; null otherwise. */
+  readonly storyPoints: number | null;
+  /** User stories only; null otherwise. */
+  readonly acceptanceCriteria: string | null;
+}
+
+export interface CreateWorkItemPayload extends UpdateWorkItemPayload {
+  readonly type: WorkItemType;
+  readonly parentId: number | null;
 }
 
 /** An item with its children, for the backlog tree. */
@@ -62,6 +67,17 @@ export const TYPE_LABELS: Readonly<Record<WorkItemType, string>> = {
 export const TITLE_MIN = 3;
 export const TITLE_MAX = 200;
 export const DESCRIPTION_MAX = 4000;
+export const ACCEPTANCE_CRITERIA_MAX = 4000;
+/** Fibonacci scale; above 8 the team splits the story (Definition of Ready). */
+export const STORY_POINTS: readonly number[] = [1, 2, 3, 5, 8, 13];
+
+/** The type created under a parent of this type (US-10); null for a task. */
+export const CHILD_TYPE: Readonly<Record<WorkItemType, WorkItemType | null>> = {
+  EPIC: 'FEATURE',
+  FEATURE: 'USER_STORY',
+  USER_STORY: 'TASK',
+  TASK: null,
+};
 
 export function priorityLabel(priority: Priority): string {
   return PRIORITIES.find((p) => p.value === priority)?.label ?? priority;

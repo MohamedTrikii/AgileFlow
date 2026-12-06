@@ -15,6 +15,8 @@ const epic: WorkItem = {
   description: null,
   priority: 'MUST',
   state: 'NEW',
+  storyPoints: null,
+  acceptanceCriteria: null,
   createdAt: '2026-12-06T08:00:00Z',
   updatedAt: '2026-12-06T08:00:00Z',
 };
@@ -103,5 +105,22 @@ describe('BacklogPage', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       'Only the members of this project',
     );
+  });
+
+  it('shows user stories under their feature with their points and offers to add one', () => {
+    const userStory: WorkItem = {
+      ...epic,
+      id: 3,
+      type: 'USER_STORY',
+      parentId: 2,
+      title: 'Plan a sprint',
+      storyPoints: 5,
+    };
+    service.backlog.mockReturnValue(of(backlog(true, [epic, feature, userStory])));
+    const { el } = render();
+
+    expect(el.querySelector('.children .children .title')?.textContent).toContain('Plan a sprint');
+    expect(el.querySelector('.points')?.textContent?.trim()).toBe('5');
+    expect(el.querySelector('[aria-label="Add a user story to Releases"]')).not.toBeNull();
   });
 });

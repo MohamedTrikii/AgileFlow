@@ -51,6 +51,39 @@
         <mat-error>{{ msg }}</mat-error>
       }
     </mat-form-field>
+
+    @if (isStory) {
+      <mat-form-field appearance="outline">
+        <mat-label>Story points</mat-label>
+        <mat-select formControlName="storyPoints">
+          <mat-option [value]="null">Not estimated yet</mat-option>
+          @for (points of storyPoints; track points) {
+            <mat-option [value]="points">{{ points }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Above 8, split the story.</mat-hint>
+        @if (form.controls.storyPoints.getError('server'); as msg) {
+          <mat-error>{{ msg }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Acceptance criteria</mat-label>
+        <textarea
+          matInput
+          formControlName="acceptanceCriteria"
+          rows="5"
+          [maxlength]="limits.criteriaMax"
+          placeholder="Given … when … then …"
+        ></textarea>
+        <mat-hint align="end"
+          >{{ form.controls.acceptanceCriteria.value.length }} / {{ limits.criteriaMax }}</mat-hint
+        >
+        @if (form.controls.acceptanceCriteria.getError('server'); as msg) {
+          <mat-error>{{ msg }}</mat-error>
+        }
+      </mat-form-field>
+    }
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">

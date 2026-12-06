@@ -12,18 +12,28 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { errorMessage } from '../../core/api/api-error';
 import { EmptyState, ErrorState } from '../../shared/states';
-import { Backlog, buildTree, priorityLabel, WorkItem, WorkItemType } from './backlog.model';
+import {
+  Backlog,
+  buildTree,
+  CHILD_TYPE,
+  priorityLabel,
+  TYPE_LABELS,
+  WorkItem,
+  WorkItemType,
+} from './backlog.model';
 import { BacklogService } from './backlog.service';
 import { WorkItemDialog, WorkItemDialogData } from './work-item-dialog';
 
-/** The backlog of a project: epics with their features (US-07). */
+/** The backlog of a project as a tree: epics, features, user stories (US-07, US-08). */
 @Component({
   selector: 'app-backlog-page',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -49,6 +59,19 @@ export class BacklogPage implements OnInit {
 
   protected readonly tree = computed(() => buildTree(this.backlog()?.items ?? []));
   protected readonly priorityLabel = priorityLabel;
+
+  protected typeLabel(type: WorkItemType): string {
+    return TYPE_LABELS[type];
+  }
+
+  /** The type that can be added under this item (US-10), or null. */
+  protected childType(item: WorkItem): WorkItemType | null {
+    return CHILD_TYPE[item.type];
+  }
+
+  protected pointsLabel(item: WorkItem): string {
+    return item.storyPoints === null ? 'Not estimated' : `${item.storyPoints} story points`;
+  }
 
   ngOnInit(): void {
     this.load();
