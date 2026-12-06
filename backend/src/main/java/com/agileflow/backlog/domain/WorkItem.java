@@ -152,8 +152,9 @@ public class WorkItem {
         if (hours == null) {
             throw new BusinessRuleException("remainingHours", "Remaining hours are required for a task");
         }
+        // The scale is checked before remainder(), so a value such as 1E-999999999 never reaches the division.
         if (hours.signum() < 0 || hours.compareTo(MAX_REMAINING_HOURS) > 0
-                || hours.remainder(HALF_HOUR).signum() != 0) {
+                || hours.stripTrailingZeros().scale() > 1 || hours.remainder(HALF_HOUR).signum() != 0) {
             throw new BusinessRuleException(
                     "remainingHours", "Remaining hours must be between 0 and 999.5, in steps of 0.5");
         }
