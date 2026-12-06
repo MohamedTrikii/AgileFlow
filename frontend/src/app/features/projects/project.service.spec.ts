@@ -18,6 +18,7 @@ const project: Project = {
   teamId: 5,
   teamName: 'Core',
   planningId: 1,
+  canManage: true,
   createdAt: '2026-12-01T08:00:00Z',
   updatedAt: '2026-12-01T08:00:00Z',
 };

@@ -18,10 +18,11 @@ public record ProjectResponse(
         @Schema(example = "1") Long teamId,
         @Schema(example = "Core Platform") String teamName,
         @Schema(example = "1", description = "The planning created with the project") Long planningId,
+        @Schema(description = "Whether the caller may edit or delete it") boolean canManage,
         Instant createdAt,
         Instant updatedAt) {
 
-    public static ProjectResponse from(Project project) {
+    public static ProjectResponse from(Project project, boolean canManage) {
         return new ProjectResponse(
                 project.getId(),
                 project.getName(),
@@ -33,6 +34,7 @@ public record ProjectResponse(
                 project.getTeam().getId(),
                 project.getTeam().getName(),
                 project.getPlanning().getId(),
+                canManage,
                 project.getCreatedAt(),
                 project.getUpdatedAt());
     }

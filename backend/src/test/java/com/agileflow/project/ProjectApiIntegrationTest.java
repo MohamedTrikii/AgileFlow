@@ -195,4 +195,45 @@ class ProjectApiIntegrationTest {
         assertThat(stats.get("byStatus").get("ACTIVE").asLong()).isEqualTo(1);
         assertThat(stats.get("byStatus").get("ARCHIVED").asLong()).isZero();
     }
+
+    @Test
+    void aTeamMemberWhoIsNotItsProjectManagerCannotCreateEditOrDelete() {
+        assertThat(call(HttpMethod.POST, PROJECTS, body("AGF", null, null), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+
+        long id = create("AGF");
+        assertThat(call(HttpMethod.PUT, PROJECTS + "/" + id, body("AGF", null, null), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.DELETE, PROJECTS + "/" + id, null, dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<JsonNode> seen = call(HttpMethod.GET, PROJECTS + "/" + id, null, dev);
+        assertThat(seen.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(seen.getBody().get("canManage").asBoolean()).isFalse();
+    }
+
+    @Test
+    void someoneOutsideTheTeamCannotSeeItsProjectsByIdListOrStats() {
+        long id = create("AGF");
+
+        assertThat(call(HttpMethod.GET, PROJECTS + "/" + id, null, outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.GET, PROJECTS, null, outsider).getBody()).isEmpty();
+        assertThat(call(HttpMethod.GET, PROJECTS + "/stats", null, outsider).getBody().get("total").asLong())
+                .isZero();
+        assertThat(call(HttpMethod.GET, PROJECTS, null, dev).getBody()).hasSize(1);
+    }
+
+    @Test
+    void rejectsASearchTextLongerThan100Characters() {
+        ResponseEntity<JsonNode> refused = call(HttpMethod.GET, PROJECTS + "?search=" + "a".repeat(101), null, admin);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("search");
+    }
+
+    @Test
+    void refusesAnAnonymousCall() {
+        assertThat(http.getForEntity(PROJECTS, JsonNode.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
 }

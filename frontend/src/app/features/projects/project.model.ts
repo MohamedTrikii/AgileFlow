@@ -12,6 +12,8 @@ export interface Project {
   readonly teamId: number;
   readonly teamName: string;
   readonly planningId: number;
+  /** Whether the current user may edit or delete it (decided by the server). */
+  readonly canManage: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
