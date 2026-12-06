@@ -15,7 +15,9 @@ import com.agileflow.team.domain.ProjectRole;
 import com.agileflow.team.domain.Team;
 import com.agileflow.team.infrastructure.TeamRepository;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -403,6 +405,93 @@ class BacklogApiIntegrationTest {
         assertThat(call(HttpMethod.PUT, items(project) + "/" + taskId, changes, outsider).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(workItems.findById(taskId).orElseThrow().getRemainingHours()).isEqualByComparingTo("6");
+    }
+
+    // --- US-11: ranked backlog ---
+
+    private long create(Map<String, Object> body) {
+        return call(HttpMethod.POST, items(project), body, po).getBody().get("id").asLong();
+    }
+
+    private ResponseEntity<JsonNode> move(long id, Object rank, AppUser actor) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("rank", rank);
+        return call(HttpMethod.PATCH, items(project) + "/" + id + "/rank", body, actor);
+    }
+
+    private List<String> backlogTitles(String type) {
+        JsonNode backlog = call(HttpMethod.GET, "/api/projects/" + project.getId() + "/backlog", null, po).getBody();
+        List<String> titles = new ArrayList<>();
+        backlog.get("items").forEach(item -> {
+            if (item.get("type").asText().equals(type)) {
+                titles.add(item.get("title").asText());
+            }
+        });
+        return titles;
+    }
+
+    @Test
+    void newItemsGoLastAmongTheirSiblingsAndTheBacklogIsListedByRank() {
+        long epicId = createEpic(project);
+        ResponseEntity<JsonNode> first = call(HttpMethod.POST, items(project), item("FEATURE", epicId, "Feature one"), po);
+        ResponseEntity<JsonNode> second = call(HttpMethod.POST, items(project), item("FEATURE", epicId, "Feature two"), po);
+
+        assertThat(first.getBody().get("rank").asInt()).isZero();
+        assertThat(second.getBody().get("rank").asInt()).isEqualTo(1);
+        assertThat(backlogTitles("FEATURE")).containsExactly("Feature one", "Feature two");
+    }
+
+    @Test
+    void theProductOwnerMovesTheThirdFeatureFirst() {
+        long epicId = createEpic(project);
+        create(item("FEATURE", epicId, "Feature one"));
+        create(item("FEATURE", epicId, "Feature two"));
+        long third = create(item("FEATURE", epicId, "Feature three"));
+
+        ResponseEntity<JsonNode> moved = move(third, 0, po);
+
+        assertThat(moved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(moved.getBody()).extracting(node -> node.get("title").asText())
+                .containsExactly("Feature three", "Feature one", "Feature two");
+        assertThat(moved.getBody()).extracting(node -> node.get("rank").asInt()).containsExactly(0, 1, 2);
+        assertThat(backlogTitles("FEATURE")).containsExactly("Feature three", "Feature one", "Feature two");
+    }
+
+    @Test
+    void aRankOutsideTheGroupOrMissingIsRefused() {
+        long epicId = createEpic(project);
+        long feature = create(item("FEATURE", epicId, "Feature one"));
+        create(item("FEATURE", epicId, "Feature two"));
+
+        for (Object rank : new Object[] {-1, 2, null}) {
+            ResponseEntity<JsonNode> refused = move(feature, rank, po);
+            assertThat(refused.getStatusCode()).as("rank %s", rank).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(refused.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("rank");
+        }
+    }
+
+    @Test
+    void movingInsideOneGroupLeavesEveryOtherGroupAndTheParentAlone() {
+        long epicA = createEpic(project);
+        long epicB = create(item("EPIC", null, "Second epic"));
+        create(item("FEATURE", epicA, "A one"));
+        long aTwo = create(item("FEATURE", epicA, "A two"));
+        create(item("FEATURE", epicB, "B one"));
+        create(item("FEATURE", epicB, "B two"));
+
+        JsonNode moved = move(aTwo, 0, po).getBody();
+
+        assertThat(moved.get(0).get("parentId").asLong()).isEqualTo(epicA);
+        assertThat(backlogTitles("FEATURE")).containsExactly("A two", "B one", "A one", "B two");
+        assertThat(backlogTitles("EPIC")).containsExactly("Sprint planning", "Second epic");
+    }
+
+    @Test
+    void anItemOfAnotherProjectIsNotFoundThroughThisOne() {
+        long otherEpic = call(HttpMethod.POST, items(otherProject), item("EPIC", null, "Elsewhere"), po)
+                .getBody().get("id").asLong();
+
+        assertThat(move(otherEpic, 0, po).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     private void assertParentRefused(Map<String, Object> body) {

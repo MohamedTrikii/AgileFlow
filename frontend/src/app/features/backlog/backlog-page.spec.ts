@@ -36,7 +36,7 @@ function backlog(canEdit: boolean, items: WorkItem[], canEditTasks = canEdit): B
 }
 
 describe('BacklogPage', () => {
-  const service = { backlog: vi.fn() };
+  const service = { backlog: vi.fn(), move: vi.fn() };
   const dialog = { open: vi.fn() };
 
   beforeEach(async () => {
@@ -188,6 +188,92 @@ describe('BacklogPage', () => {
         parent: userStory,
       });
       expect(el.querySelector('.hours')?.textContent?.trim()).toBe('6 h');
+    });
+  });
+
+  describe('ranking and filters (US-11)', () => {
+    const second: WorkItem = { ...feature, id: 3, title: 'Planning', rank: 1 };
+    const titles = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('.children .title')).map((t) => t.textContent?.trim());
+    const button = (el: HTMLElement, label: string) =>
+      el.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement;
+
+    it('moves a feature down from the keyboard and keeps the server order', () => {
+      service.backlog.mockReturnValue(of(backlog(true, [epic, feature, second])));
+      service.move.mockReturnValue(
+        of([
+          { ...second, rank: 0 },
+          { ...feature, rank: 1 },
+        ]),
+      );
+      const { fixture, el } = render();
+      expect(titles(el)).toEqual(['Releases', 'Planning']);
+      expect(button(el, 'Move Releases up').disabled).toBe(true);
+
+      button(el, 'Move Releases down').click();
+      fixture.detectChanges();
+
+      expect(service.move).toHaveBeenCalledWith(7, 2, 1);
+      expect(titles(el)).toEqual(['Planning', 'Releases']);
+    });
+
+    it('goes back to the server order and says why when a move is refused', () => {
+      service.backlog.mockReturnValue(of(backlog(true, [epic, feature, second])));
+      service.move.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { status: 403, message: 'Only the product owner', fieldErrors: [] },
+            }),
+        ),
+      );
+      const { fixture, el } = render();
+
+      button(el, 'Move Releases down').click();
+      fixture.detectChanges();
+
+      expect(titles(el)).toEqual(['Releases', 'Planning']);
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'The new order was not saved: Only the product owner',
+      );
+      expect(service.backlog).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers no reordering to someone who cannot edit the items', () => {
+      service.backlog.mockReturnValue(of(backlog(false, [epic, feature, second], false)));
+      const { el } = render();
+
+      expect(el.querySelector('[aria-label^="Move "]')).toBeNull();
+      expect(el.querySelector('.handle')).toBeNull();
+    });
+
+    it('filters by type, keeps the ancestors and turns reordering off', () => {
+      const story: WorkItem = { ...epic, id: 4, type: 'USER_STORY', parentId: 2, title: 'Plan it' };
+      service.backlog.mockReturnValue(of(backlog(true, [epic, feature, second, story])));
+      const { fixture, el } = render();
+
+      (fixture.componentInstance as unknown as { setFilter(f: object): void }).setFilter({
+        type: 'USER_STORY',
+      });
+      fixture.detectChanges();
+
+      expect(titles(el)).toEqual(['Releases', 'Plan it']);
+      expect(el.querySelector('.epic')?.classList).toContain('dimmed');
+      expect(el.textContent).toContain('Reordering is off while a filter is on.');
+      expect(el.querySelector('[aria-label^="Move "]')).toBeNull();
+    });
+
+    it('says when no item matches the filters', () => {
+      service.backlog.mockReturnValue(of(backlog(true, [epic, feature])));
+      const { fixture, el } = render();
+
+      (fixture.componentInstance as unknown as { setFilter(f: object): void }).setFilter({
+        priority: 'WONT',
+      });
+      fixture.detectChanges();
+
+      expect(el.textContent).toContain('No item matches the filters');
     });
   });
 });
