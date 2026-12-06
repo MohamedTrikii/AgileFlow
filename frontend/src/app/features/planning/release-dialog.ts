@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -15,6 +16,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { merge } from 'rxjs';
 import { applyFieldErrors, errorMessage, toApiError } from '../../core/api/api-error';
 import { toIsoDate } from '../projects/project-form/dates';
 import { Release, RELEASE_NAME_MAX, RELEASE_NAME_MIN } from './planning.model';
@@ -77,6 +79,21 @@ export class ReleaseDialog {
     },
     { validators: endAfterStart },
   );
+
+  constructor() {
+    // The server reports an overlap or a date outside the project on one date, but either date can fix it:
+    // a change to one date clears the server's message on both, so the form can be sent again.
+    const { startDate, endDate } = this.form.controls;
+    merge(startDate.valueChanges, endDate.valueChanges)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        for (const control of [startDate, endDate]) {
+          if (control.hasError('server')) {
+            control.updateValueAndValidity({ emitEvent: false });
+          }
+        }
+      });
+  }
 
   protected save(): void {
     this.formError.set(null);
