@@ -1,0 +1,154 @@
+<section class="page-header flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1>Users</h1>
+    <p>Create, edit, assign system roles, and activate or deactivate user accounts.</p>
+  </div>
+  <button mat-flat-button type="button" (click)="openCreateForm()">
+    <mat-icon>person_add</mat-icon>
+    New user
+  </button>
+</section>
+
+@if (actionError(); as message) {
+  <p class="banner error mb-4" role="alert">
+    <mat-icon>error</mat-icon>
+    <span>{{ message }}</span>
+  </p>
+}
+
+@if (formOpen()) {
+  <section class="panel mb-6" aria-labelledby="user-form-title">
+    <div class="mb-4 flex items-center justify-between gap-2">
+      <h2 id="user-form-title" class="m-0 text-lg font-semibold">
+        {{ editingUserId() === null ? 'Create user' : 'Edit user' }}
+      </h2>
+      <button mat-icon-button type="button" aria-label="Close form" (click)="closeForm()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submitForm()" class="grid gap-4 sm:grid-cols-2" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>Full name</mat-label>
+        <input matInput formControlName="fullName" required />
+        @if (form.controls.fullName.hasError('required')) {
+          <mat-error>Full name is required</mat-error>
+        } @else if (form.controls.fullName.hasError('maxlength')) {
+          <mat-error>Full name must be at most 120 characters</mat-error>
+        } @else if (form.controls.fullName.getError('server'); as msg) {
+          <mat-error>{{ msg }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" formControlName="email" required />
+        @if (form.controls.email.hasError('required')) {
+          <mat-error>Email is required</mat-error>
+        } @else if (form.controls.email.hasError('email')) {
+          <mat-error>Enter a valid email</mat-error>
+        } @else if (form.controls.email.getError('server'); as msg) {
+          <mat-error>{{ msg }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>System role</mat-label>
+        <mat-select formControlName="role">
+          @for (role of roles; track role) {
+            <mat-option [value]="role">{{ role }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.role.getError('server'); as msg) {
+          <mat-error>{{ msg }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>
+          {{ editingUserId() === null ? 'Password' : 'New password (optional)' }}
+        </mat-label>
+        <input matInput type="password" formControlName="password" />
+        @if (form.controls.password.hasError('required')) {
+          <mat-error>Password is required</mat-error>
+        } @else if (form.controls.password.hasError('minlength')) {
+          <mat-error>Password must be at least 8 characters</mat-error>
+        } @else if (form.controls.password.getError('server'); as msg) {
+          <mat-error>{{ msg }}</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="flex items-center justify-end gap-3 sm:col-span-2">
+        <button mat-stroked-button type="button" (click)="closeForm()">Cancel</button>
+        <button mat-flat-button type="submit" [disabled]="submitting()">
+          @if (submitting()) {
+            <mat-spinner diameter="18" />
+          }
+          {{ editingUserId() === null ? 'Create user' : 'Save changes' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}
+
+@if (loading()) {
+  <div class="panel state-box" role="status">
+    <mat-spinner diameter="32" />
+    <p>Loading users…</p>
+  </div>
+} @else if (loadError(); as message) {
+  <div class="panel state-box" role="alert">
+    <mat-icon class="state-icon danger">error_outline</mat-icon>
+    <p>{{ message }}</p>
+    <button mat-stroked-button type="button" (click)="loadUsers()">Retry</button>
+  </div>
+} @else if (users().length === 0) {
+  <div class="panel state-box">
+    <mat-icon class="state-icon">group_off</mat-icon>
+    <p>No user accounts found.</p>
+    <button mat-flat-button type="button" (click)="openCreateForm()">Create first user</button>
+  </div>
+} @else {
+  <section class="panel overflow-x-auto p-0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Full name</th>
+          <th scope="col">Email</th>
+          <th scope="col">System role</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of users(); track user.id) {
+          <tr>
+            <td class="font-medium">{{ user.fullName }}</td>
+            <td class="text-[var(--af-muted)]">{{ user.email }}</td>
+            <td>
+              <span class="role-badge">{{ user.role }}</span>
+            </td>
+            <td>
+              <span class="status-badge" [class.inactive]="!user.active">
+                {{ user.active ? 'Active' : 'Inactive' }}
+              </span>
+            </td>
+            <td class="text-right">
+              <div class="inline-flex items-center gap-2">
+                <button mat-stroked-button type="button" (click)="openEditForm(user)">Edit</button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="busyUserId() === user.id || currentUserId() === user.id"
+                  (click)="toggleActive(user)"
+                >
+                  {{ user.active ? 'Deactivate' : 'Activate' }}
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}

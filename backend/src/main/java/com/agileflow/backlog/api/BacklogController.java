@@ -1,0 +1,86 @@
+package com.agileflow.backlog.api;
+
+import com.agileflow.backlog.application.BacklogService;
+import com.agileflow.common.error.ApiError;
+import com.agileflow.common.security.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.net.URI;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Endpoints for the backlog of a project: epics, features and later stories and tasks (US-07). */
+@RestController
+@RequestMapping("/api/projects/{projectId}")
+@Tag(name = "Backlog", description = "Read a project's backlog, create and edit its work items")
+public class BacklogController {
+
+    private final BacklogService service;
+
+    public BacklogController(BacklogService service) {
+        this.service = service;
+    }
+
+    /** Returns the whole backlog of the project. */
+    @GetMapping("/backlog")
+    @Operation(summary = "Get the backlog", description = "Every work item of the project; each names its parent.")
+    @ApiResponse(responseCode = "200", description = "The backlog")
+    @ApiResponse(responseCode = "403", description = "Not a member of the project's team", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public BacklogResponse backlog(@PathVariable Long projectId, @AuthenticationPrincipal Jwt jwt) {
+        return service.backlog(projectId, AuthenticatedUser.from(jwt));
+    }
+
+    /** Returns one work item. */
+    @GetMapping("/work-items/{id}")
+    @Operation(summary = "Get a work item")
+    @ApiResponse(responseCode = "200", description = "The work item")
+    @ApiResponse(responseCode = "403", description = "Not a member of the project's team", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public WorkItemResponse get(@PathVariable Long projectId, @PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.get(projectId, id, AuthenticatedUser.from(jwt));
+    }
+
+    /** Creates a work item under its parent. */
+    @PostMapping("/work-items")
+    @Operation(summary = "Create a work item", description = "Epic without parent, feature under an epic, user story under a feature, task under a user story (US-10).")
+    @ApiResponse(responseCode = "201", description = "Created in state NEW")
+    @ApiResponse(responseCode = "403", description = "Not a member of the team, or an epic, feature or user story by someone other than an administrator or the team's product owner", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "400", description = "Validation failed, wrong parent type (US-10), parent in another project, story points not in 1, 2, 3, 5, 8, 13, remaining hours missing on a task or not 0 to 999.5 in steps of 0.5, or a field of another type", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or parent", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public ResponseEntity<WorkItemResponse> create(
+            @PathVariable Long projectId,
+            @Valid @RequestBody CreateWorkItemRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        WorkItemResponse created = service.create(projectId, request, AuthenticatedUser.from(jwt));
+        URI location = URI.create("/api/projects/" + projectId + "/work-items/" + created.id());
+        return ResponseEntity.created(location).body(created);
+    }
+
+    /** Edits a work item's title, description and priority. */
+    @PutMapping("/work-items/{id}")
+    @Operation(summary = "Edit a work item", description = "Type and parent cannot change.")
+    @ApiResponse(responseCode = "200", description = "Updated")
+    @ApiResponse(responseCode = "403", description = "Not a member of the team, or an epic, feature or user story by someone other than an administrator or the team's product owner", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "400", description = "Validation failed, story points not in 1, 2, 3, 5, 8, 13, remaining hours missing on a task or not 0 to 999.5 in steps of 0.5, or a field of another type", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public WorkItemResponse edit(
+            @PathVariable Long projectId,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateWorkItemRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.edit(projectId, id, request, AuthenticatedUser.from(jwt));
+    }
+}

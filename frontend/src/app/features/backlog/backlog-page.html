@@ -1,0 +1,123 @@
+<a class="back" [routerLink]="['/projects', id()]">
+  <mat-icon>arrow_back</mat-icon> Back to the project
+</a>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the backlog" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading" role="status" aria-label="Loading the backlog">
+    <mat-spinner diameter="36" />
+  </div>
+} @else if (backlog(); as b) {
+  <section class="page-header header-row">
+    <div>
+      <h1>Backlog · {{ b.projectKey }}</h1>
+      <p>{{ b.projectName }} — epics, features, user stories and tasks.</p>
+    </div>
+    @if (b.canEdit) {
+      <button mat-flat-button type="button" (click)="createEpic()">
+        <mat-icon>add</mat-icon> New epic
+      </button>
+    }
+  </section>
+
+  @if (tree().length === 0) {
+    <app-empty-state
+      title="The backlog is empty"
+      [message]="
+        b.canEdit
+          ? 'Start with an epic: a large goal that features will split.'
+          : 'The product owner has not created any epic yet.'
+      "
+    >
+      @if (b.canEdit) {
+        <button mat-flat-button type="button" (click)="createEpic()">
+          <mat-icon>add</mat-icon> Create the first epic
+        </button>
+      }
+    </app-empty-state>
+  } @else {
+    <ul class="tree" aria-label="Backlog">
+      @for (epic of tree(); track epic.item.id) {
+        <li class="panel epic">
+          <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: epic, backlog: b }" />
+          @if (epic.item.description) {
+            <p class="description">{{ epic.item.description }}</p>
+          }
+          @if (epic.children.length === 0) {
+            <p class="muted">No feature yet.</p>
+          } @else {
+            <ng-container *ngTemplateOutlet="children; context: { $implicit: epic, backlog: b }" />
+          }
+        </li>
+      }
+    </ul>
+  }
+}
+
+<!-- One line of the tree: type, title, priority, points or hours, state and the actions. -->
+<ng-template #itemRow let-node let-backlog="backlog">
+  <div class="row">
+    <span class="type" [class.epic-type]="node.item.type === 'EPIC'">{{
+      typeLabel(node.item.type)
+    }}</span>
+    <span class="title">{{ node.item.title }}</span>
+    <span class="priority" [attr.data-priority]="node.item.priority">{{
+      priorityLabel(node.item.priority)
+    }}</span>
+    @if (node.item.type === 'USER_STORY') {
+      <span class="points" [attr.aria-label]="pointsLabel(node.item)">{{
+        node.item.storyPoints ?? '?'
+      }}</span>
+    }
+    @if (node.item.type === 'TASK') {
+      <span class="hours" [attr.aria-label]="hoursLabel(node.item)"
+        >{{ node.item.remainingHours }} h</span
+      >
+    }
+    <span class="state">{{ node.item.state }}</span>
+    @if (canEditType(backlog, node.item.type)) {
+      <button
+        mat-icon-button
+        type="button"
+        [matTooltip]="'Edit the ' + typeLabel(node.item.type).toLowerCase()"
+        [attr.aria-label]="
+          'Edit ' + typeLabel(node.item.type).toLowerCase() + ' ' + node.item.title
+        "
+        (click)="edit(node.item)"
+      >
+        <mat-icon>edit</mat-icon>
+      </button>
+    }
+    @if (childType(node.item); as child) {
+      @if (canEditType(backlog, child)) {
+        <button
+          mat-stroked-button
+          type="button"
+          [attr.aria-label]="'Add a ' + typeLabel(child).toLowerCase() + ' to ' + node.item.title"
+          (click)="createChild(node.item, child)"
+        >
+          <mat-icon>add</mat-icon> {{ typeLabel(child) }}
+        </button>
+      }
+    }
+  </div>
+</ng-template>
+
+<!-- The children of a node, each with its own children: one template for every level. -->
+<ng-template #children let-node let-backlog="backlog">
+  <ul class="children">
+    @for (child of node.children; track child.item.id) {
+      <li class="child">
+        <ng-container
+          *ngTemplateOutlet="itemRow; context: { $implicit: child, backlog: backlog }"
+        />
+        @if (child.children.length > 0) {
+          <ng-container
+            *ngTemplateOutlet="children; context: { $implicit: child, backlog: backlog }"
+          />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>

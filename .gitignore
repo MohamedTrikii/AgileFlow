@@ -1,0 +1,31 @@
+# Environment & secrets
+.env
+*.env.local
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# Backend
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar.tmp
+
+# Gateway
+gateway/target/
+*.log
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/coverage/
+
+# Local, non-project files
+*.xlsx
+*.docx
+*.pptx
+PROMPT_*.md

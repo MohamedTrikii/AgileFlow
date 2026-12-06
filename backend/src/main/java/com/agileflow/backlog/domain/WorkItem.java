@@ -1,0 +1,251 @@
+package com.agileflow.backlog.domain;
+
+import com.agileflow.common.error.BusinessRuleException;
+import com.agileflow.project.domain.Project;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Set;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/**
+ * An item of a project backlog: epic, feature, user story or task (US-07). Its type and parent are
+ * fixed at creation and follow the hierarchy of US-10; the parent is always in the same project.
+ */
+@Entity
+@Table(name = "work_item")
+public class WorkItem {
+
+    public static final int MIN_TITLE_LENGTH = 3;
+    public static final int MAX_TITLE_LENGTH = 200;
+    public static final int MAX_DESCRIPTION_LENGTH = 4000;
+    public static final int MAX_ACCEPTANCE_CRITERIA_LENGTH = 4000;
+    /** Fibonacci scale; above 8 the team splits the story (Definition of Ready). */
+    public static final Set<Integer> STORY_POINTS = Set.of(1, 2, 3, 5, 8, 13);
+    public static final BigDecimal MAX_REMAINING_HOURS = new BigDecimal("999.5");
+    private static final BigDecimal HALF_HOUR = new BigDecimal("0.5");
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "project_id", nullable = false, updatable = false)
+    private Project project;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id", updatable = false)
+    private WorkItem parent;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, updatable = false)
+    private WorkItemType type;
+
+    @Column(nullable = false, length = MAX_TITLE_LENGTH)
+    private String title;
+
+    @Column(length = MAX_DESCRIPTION_LENGTH)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private Priority priority;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private WorkItemState state = WorkItemState.NEW;
+
+    @Column(name = "story_points")
+    @JdbcTypeCode(SqlTypes.SMALLINT)
+    private Integer storyPoints;
+
+    @Column(name = "acceptance_criteria", length = MAX_ACCEPTANCE_CRITERIA_LENGTH)
+    private String acceptanceCriteria;
+
+    @Column(name = "remaining_hours", precision = 4, scale = 1)
+    private BigDecimal remainingHours;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected WorkItem() {
+        // for JPA
+    }
+
+    /**
+     * A new item of {@code type} in the backlog of {@code project}, under {@code parent} ({@code null}
+     * for an epic). It starts in state {@link WorkItemState#NEW}.
+     */
+    public WorkItem(Project project, WorkItemType type, WorkItem parent, WorkItemContent content) {
+        this.project = Objects.requireNonNull(project, "project");
+        this.type = Objects.requireNonNull(type, "type");
+        HierarchyValidator.checkParent(type, parent == null ? null : parent.getType());
+        if (parent != null && !parent.belongsTo(project)) {
+            throw new HierarchyViolationException("The parent must be in the same project");
+        }
+        this.parent = parent;
+        apply(content);
+    }
+
+    /** Replaces the editable fields; type and parent never change. */
+    public void edit(WorkItemContent content) {
+        apply(content);
+    }
+
+    private void apply(WorkItemContent content) {
+        Objects.requireNonNull(content, "content");
+        String criteria = blankToNull(content.acceptanceCriteria());
+        checkStoryFields(content.storyPoints(), criteria);
+        checkRemainingHours(content.remainingHours());
+        this.title = normalizeTitle(content.title());
+        this.description = blankToNull(content.description());
+        this.priority = requirePriority(content.priority());
+        this.storyPoints = content.storyPoints();
+        this.acceptanceCriteria = criteria;
+        this.remainingHours = content.remainingHours();
+    }
+
+    /** Only a user story is estimated in story points and carries acceptance criteria (US-08). */
+    private void checkStoryFields(Integer points, String criteria) {
+        if (type != WorkItemType.USER_STORY) {
+            if (points != null) {
+                throw new BusinessRuleException("storyPoints", "Only a user story has story points");
+            }
+            if (criteria != null) {
+                throw new BusinessRuleException("acceptanceCriteria", "Only a user story has acceptance criteria");
+            }
+            return;
+        }
+        if (points != null && !STORY_POINTS.contains(points)) {
+            throw new BusinessRuleException("storyPoints", "Story points must be one of 1, 2, 3, 5, 8, 13");
+        }
+    }
+
+    /**
+     * A task always carries its remaining work, from 0 to 999.5 hours in half-hour steps; no other type
+     * has one (US-09).
+     */
+    private void checkRemainingHours(BigDecimal hours) {
+        if (type != WorkItemType.TASK) {
+            if (hours != null) {
+                throw new BusinessRuleException("remainingHours", "Only a task has remaining hours");
+            }
+            return;
+        }
+        if (hours == null) {
+            throw new BusinessRuleException("remainingHours", "Remaining hours are required for a task");
+        }
+        // The scale is checked before remainder(), so a value such as 1E-999999999 never reaches the division.
+        if (hours.signum() < 0 || hours.compareTo(MAX_REMAINING_HOURS) > 0
+                || hours.stripTrailingZeros().scale() > 1 || hours.remainder(HALF_HOUR).signum() != 0) {
+            throw new BusinessRuleException(
+                    "remainingHours", "Remaining hours must be between 0 and 999.5, in steps of 0.5");
+        }
+    }
+
+    /** Whether this item is in the backlog of {@code other}. */
+    public boolean belongsTo(Project other) {
+        return Objects.equals(getProject().getId(), other.getId());
+    }
+
+    /** The parent's id, without loading the parent. */
+    public Long parentId() {
+        return parent == null ? null : parent.getId();
+    }
+
+    private static String normalizeTitle(String rawTitle) {
+        String trimmed = Objects.requireNonNull(rawTitle, "title").trim();
+        if (trimmed.length() < MIN_TITLE_LENGTH || trimmed.length() > MAX_TITLE_LENGTH) {
+            throw new BusinessRuleException(
+                    "title", "Title must be between " + MIN_TITLE_LENGTH + " and " + MAX_TITLE_LENGTH + " characters");
+        }
+        return trimmed;
+    }
+
+    private static Priority requirePriority(Priority priority) {
+        if (priority == null) {
+            throw new BusinessRuleException("priority", "Priority is required");
+        }
+        return priority;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = Instant.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Project getProject() {
+        return project;
+    }
+
+    public WorkItemType getType() {
+        return type;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public Priority getPriority() {
+        return priority;
+    }
+
+    public WorkItemState getState() {
+        return state;
+    }
+
+    public Integer getStoryPoints() {
+        return storyPoints;
+    }
+
+    public String getAcceptanceCriteria() {
+        return acceptanceCriteria;
+    }
+
+    public BigDecimal getRemainingHours() {
+        return remainingHours;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+}
