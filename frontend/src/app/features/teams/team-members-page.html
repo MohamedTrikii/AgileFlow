@@ -1,8 +1,15 @@
 <div class="mb-4">
-  <a mat-stroked-button routerLink="/teams">
-    <mat-icon>arrow_back</mat-icon>
-    Back to teams
-  </a>
+  @if (canListTeams()) {
+    <a mat-stroked-button routerLink="/teams">
+      <mat-icon>arrow_back</mat-icon>
+      Back to teams
+    </a>
+  } @else {
+    <a mat-stroked-button routerLink="/projects">
+      <mat-icon>arrow_back</mat-icon>
+      Back to projects
+    </a>
+  }
 </div>
 
 @if (loading()) {

@@ -15,6 +15,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { applyFieldErrors, errorMessage } from '../../core/api/api-error';
+import { teamManagers } from '../../core/auth/access';
+import { AccessService } from '../../core/auth/access.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   MemberCandidate,
@@ -45,6 +47,7 @@ import { TeamsService } from './teams.service';
 export class TeamMembersPage implements OnInit {
   private readonly teamsService = inject(TeamsService);
   private readonly auth = inject(AuthService);
+  private readonly access = inject(AccessService);
 
   /** Route parameter `/teams/:teamId` via router input binding. */
   readonly teamId = input.required<string>();
@@ -59,6 +62,9 @@ export class TeamMembersPage implements OnInit {
   protected readonly actionError = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly busyUserId = signal<number | null>(null);
+
+  /** The teams list is only for team managers (US-06); others came from a project. */
+  protected readonly canListTeams = computed(() => teamManagers(this.access.access()));
 
   protected readonly canManageMembers = computed(() => {
     const current = this.team();

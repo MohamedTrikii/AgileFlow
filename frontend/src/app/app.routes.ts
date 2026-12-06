@@ -1,15 +1,20 @@
 import { Routes } from '@angular/router';
+import { adminOnly, teamManagers } from './core/auth/access';
+import { accessGuard, authGuard, guestGuard } from './core/auth/guards';
 import { Shell } from './layout/shell/shell';
 
 export const routes: Routes = [
   {
     path: 'login',
     title: 'Sign in · AgileFlow',
+    canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
   },
   {
     path: '',
     component: Shell,
+    canActivate: [authGuard],
+    canActivateChild: [authGuard],
     children: [
       {
         path: '',
@@ -48,11 +53,13 @@ export const routes: Routes = [
       {
         path: 'users',
         title: 'Users · AgileFlow',
+        canActivate: [accessGuard(adminOnly)],
         loadComponent: () => import('./features/users/users-page').then((m) => m.UsersPage),
       },
       {
         path: 'teams',
         title: 'Teams · AgileFlow',
+        canActivate: [accessGuard(teamManagers)],
         loadComponent: () => import('./features/teams/teams-page').then((m) => m.TeamsPage),
       },
       {
@@ -60,6 +67,11 @@ export const routes: Routes = [
         title: 'Team members · AgileFlow',
         loadComponent: () =>
           import('./features/teams/team-members-page').then((m) => m.TeamMembersPage),
+      },
+      {
+        path: 'forbidden',
+        title: 'Access denied · AgileFlow',
+        loadComponent: () => import('./features/forbidden/forbidden').then((m) => m.Forbidden),
       },
       {
         path: '**',

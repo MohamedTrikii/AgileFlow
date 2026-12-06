@@ -64,10 +64,13 @@ export class Login {
     });
   }
 
-  /** Only internal paths, so a crafted link cannot send the user to another site after login. */
+  /**
+   * Only internal paths, so a crafted link cannot send the user to another site after login.
+   * Browsers read "/\host" like "//host", so both are refused.
+   */
   private safeReturnUrl(): string {
     const url = this.returnUrl();
-    return url && url.startsWith('/') && !url.startsWith('//') ? url : '/';
+    return url && /^\/(?![/\\])/.test(url) ? url : '/';
   }
 }
 
