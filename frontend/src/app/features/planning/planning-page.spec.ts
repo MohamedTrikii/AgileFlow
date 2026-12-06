@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { Planning, Release } from './planning.model';
+import { Planning, Release, Sprint } from './planning.model';
 import { PlanningPage } from './planning-page';
 import { PlanningService } from './planning.service';
 
@@ -122,5 +122,58 @@ describe('PlanningPage', () => {
 
     expect(el.textContent).toContain('Could not load the planning');
     expect(el.textContent).toContain('You are not a member of this project');
+  });
+
+  describe('sprints (US-15)', () => {
+    const sprint1: Sprint = {
+      id: 10,
+      releaseId: 1,
+      name: 'Sprint 1',
+      goal: 'Plan releases',
+      startDate: '2027-01-04',
+      endDate: '2027-01-15',
+      capacity: 30,
+      state: 'PLANNED',
+    };
+    const sprint2: Sprint = { ...sprint1, id: 11, name: 'Sprint 2', startDate: '2027-01-18' };
+
+    it('lists the sprints of each release with dates, goal, capacity and state', () => {
+      service.planning.mockReturnValue(of(planning(false, [{ ...r1, sprints: [sprint1] }, r2])));
+      const { el } = render();
+
+      const rows = el.querySelectorAll('.release');
+      const sprint = rows[0].querySelector('.sprint');
+      expect(sprint?.textContent).toContain('Sprint 1');
+      expect(sprint?.textContent).toContain('Jan 15, 2027');
+      expect(sprint?.textContent).toContain('Plan releases');
+      expect(sprint?.textContent).toContain('30 pts capacity');
+      expect(sprint?.querySelector('.state')?.textContent?.trim()).toBe('Planned');
+      expect(rows[1].textContent).toContain('No sprint in this release yet.');
+    });
+
+    it('offers New sprint on each release to the team lead only', () => {
+      service.planning.mockReturnValue(of(planning(false, [r1, r2])));
+      expect(render().el.querySelector('[data-action="new-sprint"]')).toBeNull();
+    });
+
+    it('puts a created sprint in its place in its release', () => {
+      service.planning.mockReturnValue(of(planning(true, [{ ...r1, sprints: [sprint2] }, r2])));
+      dialog.open.mockReturnValue({ afterClosed: () => of(sprint1) });
+      const { fixture, el } = render();
+
+      expect(el.querySelectorAll('[data-action="new-sprint"]')).toHaveLength(2);
+      (el.querySelector('[data-action="new-sprint"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(dialog.open.mock.calls[0][1].data).toEqual({
+        projectId: 7,
+        release: { ...r1, sprints: [sprint2] },
+      });
+      const names = [...el.querySelectorAll('.release')[0].querySelectorAll('.sprint h3')].map(
+        (h) => h.textContent?.trim(),
+      );
+      expect(names).toEqual(['Sprint 1', 'Sprint 2']);
+      expect(el.querySelectorAll('.release')[1].querySelectorAll('.sprint')).toHaveLength(0);
+    });
   });
 });

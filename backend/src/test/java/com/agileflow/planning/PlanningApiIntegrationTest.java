@@ -206,6 +206,113 @@ class PlanningApiIntegrationTest {
         assertThat(call(HttpMethod.GET, planningOf(otherProject), null, lead).getBody().get("releases")).isEmpty();
     }
 
+    // --- Sprints (US-15) ---
+
+    private long createR1() {
+        return create(project, release("R1 Foundations", "2027-01-04", "2027-02-26"), lead).getBody().get("id").asLong();
+    }
+
+    private static String sprintsOf(Project p, long releaseId) {
+        return releasesOf(p) + "/" + releaseId + "/sprints";
+    }
+
+    private static Map<String, Object> sprint(String name, String start, String end, Object capacity) {
+        Map<String, Object> body = release(name, start, end);
+        body.put("capacity", capacity);
+        return body;
+    }
+
+    private ResponseEntity<JsonNode> createSprint(long releaseId, Map<String, Object> body, AppUser actor) {
+        return call(HttpMethod.POST, sprintsOf(project, releaseId), body, actor);
+    }
+
+    @Test
+    void theTeamLeadCreatesAPlannedSprintInARelease() {
+        long r1 = createR1();
+        Map<String, Object> body = sprint("  Sprint 1 ", "2027-01-04", "2027-01-15", 30);
+        body.put("goal", "  A team lead plans releases and sprints ");
+
+        ResponseEntity<JsonNode> created = createSprint(r1, body, lead);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        JsonNode sprint = created.getBody();
+        assertThat(sprint.get("releaseId").asLong()).isEqualTo(r1);
+        assertThat(sprint.get("name").asText()).isEqualTo("Sprint 1");
+        assertThat(sprint.get("goal").asText()).isEqualTo("A team lead plans releases and sprints");
+        assertThat(sprint.get("capacity").asInt()).isEqualTo(30);
+        assertThat(sprint.get("state").asText()).isEqualTo("PLANNED");
+    }
+
+    @Test
+    void sprintFieldsAreValidated() {
+        long r1 = createR1();
+
+        assertRefused(createSprint(r1, sprint("S1", "2027-01-04", "2027-01-15", 30), lead), HttpStatus.BAD_REQUEST, "name");
+        assertRefused(createSprint(r1, sprint("a".repeat(81), "2027-01-04", "2027-01-15", 30), lead),
+                HttpStatus.BAD_REQUEST, "name");
+        Map<String, Object> longGoal = sprint("Sprint 1", "2027-01-04", "2027-01-15", 30);
+        longGoal.put("goal", "g".repeat(501));
+        assertRefused(createSprint(r1, longGoal, lead), HttpStatus.BAD_REQUEST, "goal");
+        assertRefused(createSprint(r1, sprint("Sprint 1", null, "2027-01-15", 30), lead), HttpStatus.BAD_REQUEST, "startDate");
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-13-45", 30), lead),
+                HttpStatus.BAD_REQUEST, "endDate");
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", null), lead),
+                HttpStatus.BAD_REQUEST, "capacity");
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 0), lead),
+                HttpStatus.BAD_REQUEST, "capacity");
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 1000), lead),
+                HttpStatus.BAD_REQUEST, "capacity");
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 2.5), lead),
+                HttpStatus.BAD_REQUEST, "capacity");
+        assertThat(call(HttpMethod.GET, planningOf(project), null, lead).getBody()
+                .get("releases").get(0).get("sprints")).isEmpty();
+    }
+
+    @Test
+    void aSprintLastsAtMostFourWeeksInsideItsRelease() {
+        long r1 = createR1();
+
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-04", 30), lead),
+                HttpStatus.BAD_REQUEST, "endDate");
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-02-01", 30), lead),
+                HttpStatus.BAD_REQUEST, "endDate");
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-01-03", "2027-01-15", 30), lead),
+                HttpStatus.BAD_REQUEST, "startDate");
+        assertRefused(createSprint(r1, sprint("Sprint 1", "2027-02-15", "2027-02-27", 30), lead),
+                HttpStatus.BAD_REQUEST, "endDate");
+        assertThat(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-31", 30), lead).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void sprintNamesAreUniqueInTheProjectAndSprintsNeverShareADay() {
+        long r1 = createR1();
+        long r2 = create(project, release("R2 Planning", "2027-03-01", "2027-04-30"), lead).getBody().get("id").asLong();
+        createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), lead);
+
+        assertRefused(createSprint(r2, sprint("sprint 1", "2027-03-01", "2027-03-12", 30), lead),
+                HttpStatus.CONFLICT, "name");
+        ResponseEntity<JsonNode> overlap = createSprint(r1, sprint("Sprint 2", "2027-01-15", "2027-01-29", 30), lead);
+        assertRefused(overlap, HttpStatus.CONFLICT, "startDate");
+        assertThat(overlap.getBody().get("message").asText()).contains("Sprint 1");
+        assertThat(createSprint(r1, sprint("Sprint 2", "2027-01-18", "2027-01-29", 30), lead).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void thePlanningListsEachReleaseWithItsSprintsByStartDate() {
+        long r1 = createR1();
+        long r2 = create(project, release("R2 Planning", "2027-03-01", "2027-04-30"), lead).getBody().get("id").asLong();
+        createSprint(r1, sprint("Sprint 2", "2027-01-18", "2027-01-29", 25), lead);
+        createSprint(r2, sprint("Sprint 3", "2027-03-01", "2027-03-12", 20), admin);
+        createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), lead);
+
+        JsonNode releasesJson = call(HttpMethod.GET, planningOf(project), null, dev).getBody().get("releases");
+        assertThat(releasesJson.get(0).get("sprints").findValuesAsText("name")).containsExactly("Sprint 1", "Sprint 2");
+        assertThat(releasesJson.get(1).get("sprints").findValuesAsText("name")).containsExactly("Sprint 3");
+        assertThat(releasesJson.get(1).get("sprints").get(0).get("capacity").asInt()).isEqualTo(20);
+    }
+
     // --- Security (step 6) ---
 
     @Test
