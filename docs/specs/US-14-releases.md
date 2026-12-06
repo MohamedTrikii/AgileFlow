@@ -28,6 +28,18 @@ Out: sprints inside a release (US-15), editing or deleting a release (later, whe
 | Create a release | the team lead of the project's team, or an administrator |
 | See the planning | every member of the project's team, or an administrator |
 
+## Security
+- The server decides who plans. The caller must see the project (`403`; `404` for an unknown project) and,
+  to create a release, be its team's team lead or an administrator (`403`, nothing created).
+- Authorization is checked before the release is compared with the others: a refusal does not reveal the
+  names or dates of the existing releases.
+- Only `name`, `startDate` and `endDate` are read from the body. The release goes to the planning of the
+  project in the URL; an `id`, `planningId` or `projectId` in the body is ignored.
+- Two releases created at the same time cannot both pass the checks: the service locks the planning row
+  while it compares. The database's unique index on `(planning_id, lower(name))` and its `end_date >
+  start_date` check hold even for a direct SQL write.
+- Dates are limited to 2000–2999, so that no value outside PostgreSQL's range reaches the database.
+
 ## Behaviour (acceptance criteria → tests)
 | # | Given / when | Then |
 |---|---|---|

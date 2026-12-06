@@ -205,4 +205,71 @@ class PlanningApiIntegrationTest {
                 .isFalse();
         assertThat(call(HttpMethod.GET, planningOf(otherProject), null, lead).getBody().get("releases")).isEmpty();
     }
+
+    // --- Security (step 6) ---
+
+    @Test
+    void onlyTheTeamLeadOrAnAdminCreatesAReleaseAndARefusalCreatesNothing() {
+        assertThat(create(project, release("Dev release", "2027-01-04", "2027-02-26"), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(create(project, release("PO release", "2027-01-04", "2027-02-26"), po).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(releases.count()).isZero();
+
+        assertThat(create(project, release("Admin release", "2027-01-04", "2027-02-26"), admin).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void aRefusalSaysNothingAboutTheExistingReleases() {
+        create(project, release("R1 Foundations", "2027-01-04", "2027-02-26"), lead);
+
+        ResponseEntity<JsonNode> refused = create(project, release("R1 Foundations", "2027-01-04", "2027-02-26"), dev);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(refused.getBody().toString()).doesNotContain("Foundations").doesNotContain("2027");
+    }
+
+    @Test
+    void someoneOutsideTheTeamNeitherReadsNorPlans() {
+        create(project, release("R1 Foundations", "2027-01-04", "2027-02-26"), lead);
+
+        ResponseEntity<JsonNode> read = call(HttpMethod.GET, planningOf(project), null, outsider);
+        assertThat(read.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(read.getBody().toString()).doesNotContain("R1 Foundations");
+        assertThat(create(project, release("R2 Planning", "2027-03-01", "2027-04-30"), outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(releases.count()).isEqualTo(1);
+    }
+
+    @Test
+    void anUnknownProjectIsNotFound() {
+        assertThat(call(HttpMethod.GET, "/api/projects/999999/planning", null, admin).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.POST, "/api/projects/999999/releases",
+                release("R1 Foundations", "2027-01-04", "2027-02-26"), admin).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void extraFieldsCannotPlaceAReleaseInAnotherProject() {
+        Map<String, Object> body = release("R1 Foundations", "2027-01-04", "2027-02-26");
+        body.put("id", 424242);
+        body.put("planningId", otherProject.getPlanning().getId());
+        body.put("projectId", otherProject.getId());
+
+        ResponseEntity<JsonNode> created = create(project, body, lead);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody().get("id").asLong()).isNotEqualTo(424242);
+        assertThat(call(HttpMethod.GET, planningOf(project), null, lead).getBody().get("releases")).hasSize(1);
+        assertThat(call(HttpMethod.GET, planningOf(otherProject), null, lead).getBody().get("releases")).isEmpty();
+    }
+
+    @Test
+    void refusesAnAnonymousCall() {
+        assertThat(http.getForEntity(planningOf(project), JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(http.postForEntity(releasesOf(project), release("R1 Foundations", "2027-01-04", "2027-02-26"),
+                JsonNode.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
 }
