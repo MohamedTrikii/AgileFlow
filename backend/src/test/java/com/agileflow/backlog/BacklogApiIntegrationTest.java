@@ -179,6 +179,39 @@ class BacklogApiIntegrationTest {
                 .isEqualTo(HttpStatus.NOT_FOUND);
     }
 
+    @Test
+    void aTeamMemberWhoIsNotTheProductOwnerReadsButCannotCreateOrEdit() {
+        long epicId = createEpic(project);
+
+        assertThat(call(HttpMethod.POST, items(project), item("EPIC", null, "Developer epic"), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.PUT, items(project) + "/" + epicId,
+                        Map.of("title", "Hijacked", "priority", "WONT"), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+
+        JsonNode backlog = call(HttpMethod.GET, "/api/projects/" + project.getId() + "/backlog", null, dev).getBody();
+        assertThat(backlog.get("canEdit").asBoolean()).isFalse();
+        assertThat(backlog.get("items").get(0).get("title").asText()).isEqualTo("Sprint planning");
+    }
+
+    @Test
+    void someoneOutsideTheTeamCannotReadOrChangeTheBacklog() {
+        long epicId = createEpic(project);
+
+        assertThat(call(HttpMethod.GET, "/api/projects/" + project.getId() + "/backlog", null, outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.GET, items(project) + "/" + epicId, null, outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, items(project), item("EPIC", null, "Intruder"), outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void refusesAnAnonymousCall() {
+        assertThat(http.getForEntity("/api/projects/" + project.getId() + "/backlog", JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
     private void assertParentRefused(Map<String, Object> body) {
         ResponseEntity<JsonNode> refused = call(HttpMethod.POST, items(project), body, po);
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
