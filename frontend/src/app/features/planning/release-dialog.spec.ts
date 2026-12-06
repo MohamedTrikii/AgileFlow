@@ -12,6 +12,7 @@ const saved: Release = {
   startDate: '2027-01-04',
   endDate: '2027-02-26',
   weeks: 8,
+  sprints: [],
 };
 
 function conflict(field: string, message: string): HttpErrorResponse {

@@ -35,13 +35,8 @@
 }
 
 .release {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-
-  mat-icon {
-    color: var(--af-primary);
-  }
+  display: grid;
+  gap: 0.75rem;
 
   h2 {
     margin: 0;
@@ -55,12 +50,73 @@
   }
 }
 
+.release-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+
+  > mat-icon {
+    color: var(--af-primary);
+  }
+}
+
 .release-main {
   flex: 1 1 auto;
 }
 
-.weeks {
+.weeks,
+.capacity {
   font-size: 0.875rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.no-sprint {
+  margin: 0;
+  padding-left: 2.5rem;
+}
+
+.sprints {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 2.5rem;
+}
+
+.sprint {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--af-border);
+  border-radius: 0.5rem;
+
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+
+  .goal {
+    font-style: italic;
+  }
+}
+
+.sprint-main {
+  flex: 1 1 200px;
+}
+
+.state {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--af-border);
+
+  &[data-state='ACTIVE'] {
+    background: var(--af-primary);
+    color: #fff;
+  }
 }
