@@ -136,3 +136,50 @@
   color: var(--af-muted);
   border: 1px solid var(--af-border, currentColor);
 }
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+
+  mat-form-field {
+    width: 180px;
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--af-muted);
+  }
+}
+
+.handle {
+  display: inline-flex;
+  color: var(--af-muted);
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.dimmed > .row {
+  opacity: 0.55;
+}
+
+.cdk-drag-preview {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+  border-radius: 8px;
+  background: var(--af-surface, #fff);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drag-animating,
+.cdk-drop-list-dragging .cdk-drag {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}

@@ -10,10 +10,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -82,5 +84,21 @@ public class BacklogController {
             @Valid @RequestBody UpdateWorkItemRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return service.edit(projectId, id, request, AuthenticatedUser.from(jwt));
+    }
+
+    /** Moves a work item to another position among its siblings (US-11). */
+    @PatchMapping("/work-items/{id}/rank")
+    @Operation(summary = "Reorder a work item",
+            description = "Moves the item among the items with the same parent; answers that group in its new order, ranked from 0.")
+    @ApiResponse(responseCode = "200", description = "The sibling group in its new order")
+    @ApiResponse(responseCode = "400", description = "Rank missing, negative, or not below the number of siblings", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "403", description = "Not a member of the team, or an epic, feature or user story by someone other than an administrator or the team's product owner", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public List<WorkItemResponse> move(
+            @PathVariable Long projectId,
+            @PathVariable Long id,
+            @Valid @RequestBody MoveWorkItemRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.move(projectId, id, request.rank(), AuthenticatedUser.from(jwt));
     }
 }

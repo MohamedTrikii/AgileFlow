@@ -4,6 +4,7 @@ import com.agileflow.backlog.api.BacklogResponse;
 import com.agileflow.backlog.api.CreateWorkItemRequest;
 import com.agileflow.backlog.api.UpdateWorkItemRequest;
 import com.agileflow.backlog.api.WorkItemResponse;
+import com.agileflow.backlog.domain.BacklogRanking;
 import com.agileflow.backlog.domain.WorkItem;
 import com.agileflow.backlog.domain.WorkItemType;
 import com.agileflow.backlog.infrastructure.WorkItemRepository;
@@ -68,7 +69,7 @@ public class BacklogService {
         ensureCanEdit(project, request.type(), actor);
         WorkItem parent = request.parentId() == null ? null : findParent(request.parentId());
         WorkItem item = new WorkItem(project, request.type(), parent, request.content());
-        item.placeLast(lockSiblings(projectId, parent).size());
+        item.placeLast(lockSiblings(projectId, item.parentId()).size());
         WorkItem saved = workItems.saveAndFlush(item);
         log.info("Work item created: id={} type={} projectId={} by userId={}",
                 saved.getId(), saved.getType(), projectId, actor.userId());
@@ -85,9 +86,24 @@ public class BacklogService {
         return WorkItemResponse.from(workItems.saveAndFlush(item));
     }
 
-    /** The group the item belongs to (same parent, or the project's epics), locked for this transaction. */
-    private List<WorkItem> lockSiblings(Long projectId, WorkItem parent) {
-        return parent == null ? workItems.lockRootItems(projectId) : workItems.lockChildren(parent.getId());
+    /**
+     * Moves an item among its siblings (US-11) and answers the group in its new order. Who may move it is who
+     * may edit its type.
+     */
+    @Transactional
+    public List<WorkItemResponse> move(Long projectId, Long id, int rank, AuthenticatedUser actor) {
+        Project project = projectService.requireVisibleProject(projectId, actor);
+        WorkItem item = findInProject(projectId, id);
+        ensureCanEdit(project, item.getType(), actor);
+        List<WorkItem> group = BacklogRanking.move(lockSiblings(projectId, item.parentId()), item, rank);
+        workItems.flush();
+        log.info("Work item moved: id={} rank={} projectId={} by userId={}", id, rank, projectId, actor.userId());
+        return group.stream().map(WorkItemResponse::from).toList();
+    }
+
+    /** The group of items under {@code parentId} (the project's epics when null), locked for this transaction. */
+    private List<WorkItem> lockSiblings(Long projectId, Long parentId) {
+        return parentId == null ? workItems.lockRootItems(projectId) : workItems.lockChildren(parentId);
     }
 
     private WorkItem findInProject(Long projectId, Long id) {

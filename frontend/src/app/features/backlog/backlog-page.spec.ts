@@ -18,6 +18,7 @@ const epic: WorkItem = {
   storyPoints: null,
   acceptanceCriteria: null,
   remainingHours: null,
+  rank: 0,
   createdAt: '2026-12-06T08:00:00Z',
   updatedAt: '2026-12-06T08:00:00Z',
 };
