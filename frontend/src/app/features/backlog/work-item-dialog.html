@@ -1,0 +1,65 @@
+<h2 mat-dialog-title>{{ heading }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content class="flex flex-col gap-2">
+    @if (parentTitle) {
+      <p class="m-0 mb-2 text-sm text-[var(--af-muted)]">Under: {{ parentTitle }}</p>
+    }
+    @if (formError(); as message) {
+      <p class="banner error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Title</mat-label>
+      <input matInput formControlName="title" [maxlength]="limits.titleMax" required />
+      @if (form.controls.title.hasError('required')) {
+        <mat-error>Title is required</mat-error>
+      } @else if (form.controls.title.hasError('minlength')) {
+        <mat-error>At least {{ limits.titleMin }} characters</mat-error>
+      } @else if (form.controls.title.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Description</mat-label>
+      <textarea
+        matInput
+        formControlName="description"
+        rows="4"
+        [maxlength]="limits.descriptionMax"
+      ></textarea>
+      <mat-hint align="end"
+        >{{ form.controls.description.value.length }} / {{ limits.descriptionMax }}</mat-hint
+      >
+      @if (form.controls.description.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Priority</mat-label>
+      <mat-select formControlName="priority" required>
+        @for (p of priorities; track p.value) {
+          <mat-option [value]="p.value">{{ p.label }}</mat-option>
+        }
+      </mat-select>
+      @if (form.controls.priority.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="18" />
+      }
+      Save
+    </button>
+  </mat-dialog-actions>
+</form>

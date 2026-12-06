@@ -1,6 +1,7 @@
 package com.agileflow.project.domain;
 
 import com.agileflow.common.error.BusinessRuleException;
+import com.agileflow.team.domain.ProjectRole;
 import com.agileflow.team.domain.Team;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -80,11 +81,15 @@ public class Project {
     public Project(Team team, ProjectDetails details) {
         this.team = Objects.requireNonNull(team, "team");
         this.planning = new Planning(this);
-        update(details);
+        apply(details);
     }
 
     /** Replaces the editable fields after checking the project's rules. */
-    public final void update(ProjectDetails details) {
+    public void update(ProjectDetails details) {
+        apply(details);
+    }
+
+    private void apply(ProjectDetails details) {
         Objects.requireNonNull(details, "details");
         checkDates(details.startDate(), details.endDate());
         this.name = normalizeName(details.name());
@@ -107,6 +112,11 @@ public class Project {
     /** Whether the user may edit or delete this project: its team's project manager. */
     public boolean isManagedBy(Long userId) {
         return team.isProjectManager(userId);
+    }
+
+    /** Whether the user is the product owner of this project's team (owns its backlog, US-07). */
+    public boolean hasProductOwner(Long userId) {
+        return team.holds(userId, ProjectRole.PRODUCT_OWNER);
     }
 
     /** Whether the user may see this project: a member of its team. */

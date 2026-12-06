@@ -1,0 +1,132 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { Observable } from 'rxjs';
+import { applyFieldErrors, errorMessage, toApiError } from '../../core/api/api-error';
+import {
+  DESCRIPTION_MAX,
+  Priority,
+  PRIORITIES,
+  TITLE_MAX,
+  TITLE_MIN,
+  TYPE_LABELS,
+  WorkItem,
+  WorkItemType,
+} from './backlog.model';
+import { BacklogService } from './backlog.service';
+
+/** Create a child of `parent` (or an epic when `parent` is null), or edit `item`. */
+export type WorkItemDialogData =
+  | {
+      readonly mode: 'create';
+      readonly projectId: number;
+      readonly type: WorkItemType;
+      readonly parent: WorkItem | null;
+    }
+  | { readonly mode: 'edit'; readonly projectId: number; readonly item: WorkItem };
+
+/** Form to create or edit a backlog item; closes with the saved item. */
+@Component({
+  selector: 'app-work-item-dialog',
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressSpinnerModule,
+    MatSelectModule,
+  ],
+  templateUrl: './work-item-dialog.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class WorkItemDialog {
+  private readonly service = inject(BacklogService);
+  private readonly dialogRef = inject<MatDialogRef<WorkItemDialog, WorkItem>>(MatDialogRef);
+  protected readonly data = inject<WorkItemDialogData>(MAT_DIALOG_DATA);
+
+  protected readonly priorities = PRIORITIES;
+  protected readonly limits = {
+    titleMin: TITLE_MIN,
+    titleMax: TITLE_MAX,
+    descriptionMax: DESCRIPTION_MAX,
+  };
+  protected readonly saving = signal(false);
+  protected readonly formError = signal<string | null>(null);
+
+  protected readonly heading =
+    this.data.mode === 'edit'
+      ? `Edit ${TYPE_LABELS[this.data.item.type].toLowerCase()}`
+      : `New ${TYPE_LABELS[this.data.type].toLowerCase()}`;
+  protected readonly parentTitle =
+    this.data.mode === 'create' ? (this.data.parent?.title ?? null) : null;
+
+  protected readonly form = new FormGroup({
+    title: new FormControl(this.data.mode === 'edit' ? this.data.item.title : '', {
+      nonNullable: true,
+      validators: [
+        Validators.required,
+        Validators.minLength(TITLE_MIN),
+        Validators.maxLength(TITLE_MAX),
+      ],
+    }),
+    description: new FormControl(
+      this.data.mode === 'edit' ? (this.data.item.description ?? '') : '',
+      {
+        nonNullable: true,
+        validators: [Validators.maxLength(DESCRIPTION_MAX)],
+      },
+    ),
+    priority: new FormControl<Priority>(
+      this.data.mode === 'edit' ? this.data.item.priority : 'SHOULD',
+      {
+        nonNullable: true,
+        validators: [Validators.required],
+      },
+    ),
+  });
+
+  protected save(): void {
+    this.formError.set(null);
+    if (this.form.invalid || this.saving()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.saving.set(true);
+    this.save$().subscribe({
+      next: (saved) => this.dialogRef.close(saved),
+      error: (err: unknown) => {
+        this.saving.set(false);
+        applyFieldErrors(this.form, err);
+        if ((toApiError(err)?.fieldErrors.length ?? 0) === 0) {
+          this.formError.set(errorMessage(err));
+        }
+      },
+    });
+  }
+
+  private save$(): Observable<WorkItem> {
+    const v = this.form.getRawValue();
+    const content = {
+      title: v.title.trim(),
+      description: v.description.trim() || null,
+      priority: v.priority,
+    };
+    const data = this.data;
+    if (data.mode === 'edit') {
+      return this.service.update(data.projectId, data.item.id, content);
+    }
+    return this.service.create(data.projectId, {
+      ...content,
+      type: data.type,
+      parentId: data.parent?.id ?? null,
+    });
+  }
+}

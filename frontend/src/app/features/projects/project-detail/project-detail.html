@@ -13,22 +13,26 @@
       </div>
       <h1>{{ p.name }}</h1>
     </div>
-    @if (p.canManage) {
-      <div class="hero-actions">
-        <a mat-stroked-button [routerLink]="['/projects', p.id, 'edit']"
+    <div class="hero-actions">
+      <a mat-flat-button [routerLink]="['/projects', p.id, 'backlog']"
+        ><mat-icon>format_list_bulleted</mat-icon> Backlog</a
+      >
+      @if (p.canManage) {
+        <a mat-stroked-button data-action="edit" [routerLink]="['/projects', p.id, 'edit']"
           ><mat-icon>edit</mat-icon> Edit</a
         >
         <button
           mat-stroked-button
           class="danger"
+          data-action="delete"
           type="button"
           [disabled]="deleting()"
           (click)="confirmDelete(p)"
         >
           <mat-icon>delete</mat-icon> Delete
         </button>
-      </div>
-    }
+      }
+    </div>
   </section>
 
   <div class="layout">
