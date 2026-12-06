@@ -1,0 +1,208 @@
+package com.agileflow.planning;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.agileflow.TestcontainersConfiguration;
+import com.agileflow.identity.domain.AppUser;
+import com.agileflow.identity.domain.SystemRole;
+import com.agileflow.identity.infrastructure.JwtTokenIssuer;
+import com.agileflow.identity.infrastructure.UserRepository;
+import com.agileflow.planning.infrastructure.ReleaseRepository;
+import com.agileflow.project.domain.Project;
+import com.agileflow.project.domain.ProjectDetails;
+import com.agileflow.project.infrastructure.ProjectRepository;
+import com.agileflow.team.domain.ProjectRole;
+import com.agileflow.team.domain.Team;
+import com.agileflow.team.infrastructure.TeamRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+/** US-14 end to end against PostgreSQL and the real Flyway migrations. */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class PlanningApiIntegrationTest {
+
+    @Autowired
+    TestRestTemplate http;
+
+    @Autowired
+    ReleaseRepository releases;
+
+    @Autowired
+    ProjectRepository projects;
+
+    @Autowired
+    TeamRepository teams;
+
+    @Autowired
+    UserRepository users;
+
+    @Autowired
+    JwtTokenIssuer issuer;
+
+    AppUser lead;
+    AppUser po;
+    AppUser dev;
+    AppUser admin;
+    AppUser outsider;
+    Project project;
+    Project otherProject;
+
+    @BeforeEach
+    void seed() {
+        cleanUp();
+        teams.deleteAll();
+        users.deleteAll();
+        lead = users.save(new AppUser("lead@agileflow.io", "hash", "Lina Lead", SystemRole.OPERATOR));
+        po = users.save(new AppUser("po@agileflow.io", "hash", "Nour PO", SystemRole.OPERATOR));
+        dev = users.save(new AppUser("dev@agileflow.io", "hash", "Karim Dev", SystemRole.OPERATOR));
+        admin = users.save(new AppUser("admin@agileflow.io", "hash", "Ali Admin", SystemRole.ADMIN));
+        outsider = users.save(new AppUser("out@agileflow.io", "hash", "Omar Out", SystemRole.OPERATOR));
+        Team team = new Team("Core");
+        team.addMember(lead, ProjectRole.TEAM_LEAD);
+        team.addMember(po, ProjectRole.PRODUCT_OWNER);
+        team.addMember(dev, ProjectRole.DEVELOPER);
+        team = teams.saveAndFlush(team);
+        project = projects.saveAndFlush(new Project(team, new ProjectDetails(
+                "Project AGF", "AGF", null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 6, 30))));
+        otherProject = projects.saveAndFlush(new Project(team, new ProjectDetails(
+                "Project WEB", "WEB", null, null, null, null)));
+    }
+
+    /** Releases go with their project's planning (ON DELETE CASCADE); projects reference teams and users. */
+    @AfterEach
+    void cleanUp() {
+        projects.deleteAllInBatch();
+    }
+
+    private ResponseEntity<JsonNode> call(HttpMethod method, String path, Object body, AppUser actor) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(issuer.issue(actor).value());
+        return http.exchange(path, method, new HttpEntity<>(body, headers), JsonNode.class);
+    }
+
+    private static String releasesOf(Project p) {
+        return "/api/projects/" + p.getId() + "/releases";
+    }
+
+    private static String planningOf(Project p) {
+        return "/api/projects/" + p.getId() + "/planning";
+    }
+
+    private static Map<String, Object> release(String name, String start, String end) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("startDate", start);
+        body.put("endDate", end);
+        return body;
+    }
+
+    private ResponseEntity<JsonNode> create(Project p, Map<String, Object> body, AppUser actor) {
+        return call(HttpMethod.POST, releasesOf(p), body, actor);
+    }
+
+    private static void assertRefused(ResponseEntity<JsonNode> response, HttpStatus status, String field) {
+        assertThat(response.getStatusCode()).isEqualTo(status);
+        assertThat(response.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo(field);
+    }
+
+    @Test
+    void theTeamLeadCreatesAReleaseAndEveryMemberSeesIt() {
+        ResponseEntity<JsonNode> created = create(project, release("  R1 Foundations ", "2027-01-04", "2027-02-26"), lead);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getHeaders().getLocation()).hasToString(planningOf(project));
+        assertThat(created.getBody().get("name").asText()).isEqualTo("R1 Foundations");
+        assertThat(created.getBody().get("startDate").asText()).isEqualTo("2027-01-04");
+        assertThat(created.getBody().get("endDate").asText()).isEqualTo("2027-02-26");
+        assertThat(created.getBody().get("weeks").asLong()).isEqualTo(8);
+
+        JsonNode planning = call(HttpMethod.GET, planningOf(project), null, dev).getBody();
+        assertThat(planning.get("projectKey").asText()).isEqualTo("AGF");
+        assertThat(planning.get("canManage").asBoolean()).isFalse();
+        assertThat(planning.get("releases")).hasSize(1);
+    }
+
+    @Test
+    void nameAndDatesAreValidated() {
+        assertRefused(create(project, release(null, "2027-01-04", "2027-02-26"), lead), HttpStatus.BAD_REQUEST, "name");
+        assertRefused(create(project, release("R1", "2027-01-04", "2027-02-26"), lead), HttpStatus.BAD_REQUEST, "name");
+        assertRefused(create(project, release("a".repeat(81), "2027-01-04", "2027-02-26"), lead),
+                HttpStatus.BAD_REQUEST, "name");
+        assertRefused(create(project, release("Release 1", null, "2027-02-26"), lead), HttpStatus.BAD_REQUEST, "startDate");
+        assertRefused(create(project, release("Release 1", "2027-01-04", null), lead), HttpStatus.BAD_REQUEST, "endDate");
+        assertThat(create(project, release("Release 1", "2027-13-45", "2027-02-26"), lead).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(releases.count()).isZero();
+    }
+
+    @Test
+    void theEndMustBeAfterTheStart() {
+        assertRefused(create(project, release("Release 1", "2027-01-04", "2027-01-04"), lead),
+                HttpStatus.BAD_REQUEST, "endDate");
+        assertRefused(create(project, release("Release 1", "2027-02-26", "2027-01-04"), lead),
+                HttpStatus.BAD_REQUEST, "endDate");
+    }
+
+    @Test
+    void aReleaseStaysInsideTheProjectsDates() {
+        assertRefused(create(project, release("Early", "2026-12-20", "2027-02-26"), lead),
+                HttpStatus.BAD_REQUEST, "startDate");
+        assertRefused(create(project, release("Late", "2027-05-03", "2027-07-01"), lead),
+                HttpStatus.BAD_REQUEST, "endDate");
+        assertThat(create(project, release("Whole project", "2027-01-01", "2027-06-30"), lead).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void namesAreUniqueInAProjectIgnoringCase() {
+        create(project, release("R1 Foundations", "2027-01-04", "2027-02-26"), lead);
+
+        assertRefused(create(project, release("r1 FOUNDATIONS", "2027-03-01", "2027-04-30"), lead),
+                HttpStatus.CONFLICT, "name");
+        assertThat(create(otherProject, release("R1 Foundations", "2027-03-01", "2027-04-30"), lead).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void releasesNeverShareADay() {
+        create(project, release("R1 Foundations", "2027-01-04", "2027-02-26"), lead);
+
+        ResponseEntity<JsonNode> overlap = create(project, release("R2 Planning", "2027-02-26", "2027-04-30"), lead);
+        assertRefused(overlap, HttpStatus.CONFLICT, "startDate");
+        assertThat(overlap.getBody().get("message").asText()).contains("R1 Foundations");
+        assertThat(create(project, release("R2 Planning", "2027-02-27", "2027-04-30"), lead).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void thePlanningListsReleasesByStartDateAndCanManageOnlyForTheLeadOrAnAdmin() {
+        create(project, release("R2 Planning", "2027-03-01", "2027-04-30"), lead);
+        create(project, release("R1 Foundations", "2027-01-04", "2027-02-26"), admin);
+
+        JsonNode planning = call(HttpMethod.GET, planningOf(project), null, lead).getBody();
+        assertThat(planning.get("canManage").asBoolean()).isTrue();
+        assertThat(planning.get("releases").get(0).get("name").asText()).isEqualTo("R1 Foundations");
+        assertThat(planning.get("releases").get(1).get("name").asText()).isEqualTo("R2 Planning");
+
+        assertThat(call(HttpMethod.GET, planningOf(project), null, admin).getBody().get("canManage").asBoolean())
+                .isTrue();
+        assertThat(call(HttpMethod.GET, planningOf(project), null, po).getBody().get("canManage").asBoolean())
+                .isFalse();
+        assertThat(call(HttpMethod.GET, planningOf(otherProject), null, lead).getBody().get("releases")).isEmpty();
+    }
+}
