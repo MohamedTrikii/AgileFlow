@@ -81,11 +81,15 @@ public class Project {
     public Project(Team team, ProjectDetails details) {
         this.team = Objects.requireNonNull(team, "team");
         this.planning = new Planning(this);
-        update(details);
+        apply(details);
     }
 
     /** Replaces the editable fields after checking the project's rules. */
-    public final void update(ProjectDetails details) {
+    public void update(ProjectDetails details) {
+        apply(details);
+    }
+
+    private void apply(ProjectDetails details) {
         Objects.requireNonNull(details, "details");
         checkDates(details.startDate(), details.endDate());
         this.name = normalizeName(details.name());
