@@ -8,6 +8,7 @@ import com.agileflow.identity.domain.SystemRole;
 import com.agileflow.identity.infrastructure.JwtTokenIssuer;
 import com.agileflow.identity.infrastructure.UserRepository;
 import com.agileflow.planning.infrastructure.ReleaseRepository;
+import com.agileflow.planning.infrastructure.SprintRepository;
 import com.agileflow.project.domain.Project;
 import com.agileflow.project.domain.ProjectDetails;
 import com.agileflow.project.infrastructure.ProjectRepository;
@@ -41,6 +42,9 @@ class PlanningApiIntegrationTest {
 
     @Autowired
     ReleaseRepository releases;
+
+    @Autowired
+    SprintRepository sprints;
 
     @Autowired
     ProjectRepository projects;
@@ -377,6 +381,76 @@ class PlanningApiIntegrationTest {
         assertThat(http.getForEntity(planningOf(project), JsonNode.class).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(http.postForEntity(releasesOf(project), release("R1 Foundations", "2027-01-04", "2027-02-26"),
+                JsonNode.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void onlyTheTeamLeadOrAnAdminCreatesASprintAndARefusalCreatesNothing() {
+        long r1 = createR1();
+
+        assertThat(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), po).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(sprints.count()).isZero();
+        assertThat(createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), admin).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void aRefusedCallerLearnsNothingAboutTheReleases() {
+        long r1 = createR1();
+
+        ResponseEntity<JsonNode> unknownRelease = createSprint(999_999L, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), dev);
+        ResponseEntity<JsonNode> knownRelease = createSprint(r1, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), dev);
+
+        assertThat(unknownRelease.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(knownRelease.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(knownRelease.getBody().get("message").asText())
+                .isEqualTo(unknownRelease.getBody().get("message").asText());
+    }
+
+    @Test
+    void aReleaseOfAnotherProjectOrAnUnknownOneIsNotFound() {
+        long otherRelease = create(otherProject, release("WEB R1", "2027-01-04", "2027-02-26"), lead)
+                .getBody().get("id").asLong();
+
+        assertThat(createSprint(otherRelease, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), lead).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(createSprint(999_999L, sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), lead).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.POST, "/api/projects/999999/releases/" + otherRelease + "/sprints",
+                sprint("Sprint 1", "2027-01-04", "2027-01-15", 30), admin).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(sprints.count()).isZero();
+    }
+
+    @Test
+    void aSprintAlwaysStartsPlannedInTheReleaseOfTheUrl() {
+        long r1 = createR1();
+        long otherRelease = create(otherProject, release("WEB R1", "2027-01-04", "2027-02-26"), lead)
+                .getBody().get("id").asLong();
+        Map<String, Object> body = sprint("Sprint 1", "2027-01-04", "2027-01-15", 30);
+        body.put("state", "ACTIVE");
+        body.put("releaseId", otherRelease);
+        body.put("planningId", otherProject.getPlanning().getId());
+
+        ResponseEntity<JsonNode> created = createSprint(r1, body, lead);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody().get("state").asText()).isEqualTo("PLANNED");
+        assertThat(created.getBody().get("releaseId").asLong()).isEqualTo(r1);
+        assertThat(call(HttpMethod.GET, planningOf(otherProject), null, lead).getBody()
+                .get("releases").get(0).get("sprints")).isEmpty();
+    }
+
+    @Test
+    void refusesAnAnonymousSprint() {
+        long r1 = createR1();
+
+        assertThat(http.postForEntity(sprintsOf(project, r1), sprint("Sprint 1", "2027-01-04", "2027-01-15", 30),
                 JsonNode.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 }

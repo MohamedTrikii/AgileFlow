@@ -16,7 +16,7 @@ deleting a sprint.
 | `startDate`, `endDate` | required; `endDate` strictly after `startDate`; at most 4 weeks (28 days, both dates included) |
 | — | inside the dates of its release (`400`) |
 | — | the sprints of a project never overlap (`409`): a sprint ends before the next one starts |
-| `capacity` | required, whole story points from 1 to 999 |
+| `capacity` | required, whole story points from 1 to 999; a decimal is refused, not rounded (`400`) |
 | `state` | `PLANNED` when created; `ACTIVE` (US-17) and `CLOSED` (US-18) come later |
 
 A sprint lasts at most one month in Scrum; four weeks keeps the length the same from one sprint to the next.
@@ -40,7 +40,9 @@ A sprint answers `{ id, releaseId, name, goal, startDate, endDate, capacity, sta
   team lead or an administrator (`403`, nothing created). This is checked before the release is looked up, so
   a refusal tells nothing about the project's releases.
 - The release is read from the planning of the project in the URL: a release of another project is a `404`.
-- Only the fields above are read from the body; `state` is not one of them, so a sprint always starts `PLANNED`.
+- Only the fields above are read from the body; `state`, `releaseId` and `planningId` are not among them, so a
+  sprint always starts `PLANNED` in the release of the URL. A value that cannot be read answers its field, never
+  the value itself.
 - The planning row is locked while a sprint is compared with the others, so two sprints created at the same time
   cannot overlap. The database keeps the names unique in the project, the dates and length, the capacity and
   the states, even for a direct SQL write; a sprint's planning is always its release's planning.
