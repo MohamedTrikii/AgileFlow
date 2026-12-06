@@ -1,9 +1,13 @@
 package com.agileflow.project.api;
 
+import com.agileflow.common.error.ApiError;
 import com.agileflow.project.application.ProjectService;
 import com.agileflow.project.domain.ProjectStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -53,6 +57,8 @@ public class ProjectController {
     /** Returns one project. */
     @GetMapping("/{id}")
     @Operation(summary = "Get a project")
+    @ApiResponse(responseCode = "200", description = "The project")
+    @ApiResponse(responseCode = "404", description = "No such project", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ProjectResponse get(@PathVariable Long id) {
         return service.get(id);
     }
@@ -60,6 +66,10 @@ public class ProjectController {
     /** Creates a project for a team, with its planning. */
     @PostMapping
     @Operation(summary = "Create a project", description = "Also creates the project's planning.")
+    @ApiResponse(responseCode = "201", description = "Created, with its planning")
+    @ApiResponse(responseCode = "400", description = "Validation failed or end date before start date", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such team", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Key already used", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<ProjectResponse> create(@Valid @RequestBody ProjectRequest request) {
         ProjectResponse created = service.create(request);
         return ResponseEntity.created(URI.create("/api/projects/" + created.id())).body(created);
@@ -68,6 +78,10 @@ public class ProjectController {
     /** Edits a project. */
     @PutMapping("/{id}")
     @Operation(summary = "Update a project")
+    @ApiResponse(responseCode = "200", description = "Updated")
+    @ApiResponse(responseCode = "400", description = "Validation failed, end date before start date, or another team", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Key already used", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public ProjectResponse update(@PathVariable Long id, @Valid @RequestBody ProjectRequest request) {
         return service.update(id, request);
     }
@@ -76,6 +90,8 @@ public class ProjectController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a project", description = "Also deletes its planning.")
+    @ApiResponse(responseCode = "204", description = "Deleted")
+    @ApiResponse(responseCode = "404", description = "No such project", content = @Content(schema = @Schema(implementation = ApiError.class)))
     public void delete(@PathVariable Long id) {
         service.delete(id);
     }
