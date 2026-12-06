@@ -1,18 +1,28 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { Access } from '../../core/auth/access';
+import { AccessService } from '../../core/auth/access.service';
 import { Shell } from './shell';
 import { NAV_ITEMS } from './nav-items';
 
 describe('Shell', () => {
+  const access = signal<Access>({ admin: true, projectRoles: [] });
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Shell],
-      providers: [provideRouter([]), provideHttpClient()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        { provide: AccessService, useValue: { access, load: () => of(access()) } },
+      ],
     }).compileComponents();
   });
 
-  it('renders every navigation item', () => {
+  it('renders every navigation item to an administrator', () => {
     const fixture = TestBed.createComponent(Shell);
     fixture.detectChanges();
     const labels = Array.from(
