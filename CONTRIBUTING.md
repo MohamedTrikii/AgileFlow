@@ -19,7 +19,13 @@ tasnime ─┘
 
 - Only member branches exist on GitHub. Each finished task is merged into the member's branch with its name and number (`US-03 Teams (#18)`).
 - As soon as a task is finished, the member opens a PR from their branch into `develop` (`amina → develop`); several finished tasks may share one PR (max 3, reviewable in under 30 minutes).
-- `develop` is merged into `main` once, at the end of each sprint.
+- At the end of each sprint, `develop` reaches `main` through a release branch (see [Release](#release-at-the-end-of-a-sprint)).
+
+### Current mode (since 2026-12-06)
+The team has delegated the remaining work to @MohamedTrikii. Until the team takes tasks again, the same flow
+applies with one exception: with no other member to review, @MohamedTrikii merges his own PR into `develop`
+once **every CI job is green** and the six steps are in the PR's checklist. The other member branches are
+left untouched.
 
 Step-by-step guide for the team (in French, with every git command): **[docs/guide-branches-equipe.md](docs/guide-branches-equipe.md)**.
 
@@ -41,9 +47,25 @@ Step-by-step guide for the team (in French, with every git command): **[docs/gui
    git push
    ```
 5. As soon as the task is finished, open **a PR from your branch into `develop`** with the PR template, one `Closes #…` line per task, and another member as reviewer. Group several tasks only if they are all finished, done the same day or related, and the PR stays under 30 minutes of review (max 3 tasks). One open PR per member at a time.
-6. **Another member** (never the author) reviews the steps in the same order and merges with a **merge commit**, so every step commit stays visible on `develop`, then on `main`; the cards go to `Done`. The member branch is kept. `develop → main` is merged once per sprint, after the Sprint Review, with the approval of @MohamedTrikii (code owner of `main`).
+6. **Another member** (never the author) reviews the steps in the same order and merges with a **merge commit**, so every step commit stays visible on `develop`, then on `main`; the cards go to `Done`. The member branch is kept. `develop` reaches `main` once per sprint, after the Sprint Review, through a release branch approved by @MohamedTrikii (code owner of `main`).
 
 Never push to `main` or `develop` directly, never push to another member's branch, never force-push a shared branch, never commit secrets (`.env` stays local).
+
+## Release at the end of a sprint
+After the Sprint Review, the increment of sprint N is released (Git Flow):
+
+1. Cut `release/sprint-N` from `develop`. Only the sprint document and release fixes go on it, never a new feature.
+2. Open a PR `release/sprint-N → main` titled `Release Sprint N — vX.Y.0`, listing the issues delivered.
+3. When CI is green, merge it with a merge commit, then tag the merge commit on `main`: `vX.Y.0` (`v0.1.0` for
+   Sprint 1, `v0.2.0` for Sprint 2), with a GitHub release whose notes list the stories.
+4. Merge `main` back into `develop` (PR `main → develop`) so that both share the release commit, then delete
+   `release/sprint-N`.
+
+```
+develop ──► release/sprint-N ──► main (tag vX.Y.0)
+   ▲                               │
+   └────────── back-merge ─────────┘
+```
 
 ## Definition of Ready
 A backlog item can enter a sprint when:
