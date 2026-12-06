@@ -12,6 +12,7 @@ import com.agileflow.common.error.NotFoundException;
 import com.agileflow.common.security.AuthenticatedUser;
 import com.agileflow.project.application.ProjectService;
 import com.agileflow.project.domain.Project;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -50,7 +51,7 @@ public class BacklogService {
                 project.getName(),
                 isProductOwnerOrAdmin(project, actor),
                 true,
-                workItems.findByProjectIdOrderByIdAsc(projectId).stream().map(WorkItemResponse::from).toList());
+                workItems.findByProjectIdOrderByRankAscIdAsc(projectId).stream().map(WorkItemResponse::from).toList());
     }
 
     /** One item of the project's backlog. */
@@ -66,7 +67,9 @@ public class BacklogService {
         Project project = projectService.requireVisibleProject(projectId, actor);
         ensureCanEdit(project, request.type(), actor);
         WorkItem parent = request.parentId() == null ? null : findParent(request.parentId());
-        WorkItem saved = workItems.saveAndFlush(new WorkItem(project, request.type(), parent, request.content()));
+        WorkItem item = new WorkItem(project, request.type(), parent, request.content());
+        item.placeLast(lockSiblings(projectId, parent).size());
+        WorkItem saved = workItems.saveAndFlush(item);
         log.info("Work item created: id={} type={} projectId={} by userId={}",
                 saved.getId(), saved.getType(), projectId, actor.userId());
         return WorkItemResponse.from(saved);
@@ -80,6 +83,11 @@ public class BacklogService {
         ensureCanEdit(project, item.getType(), actor);
         item.edit(request.content());
         return WorkItemResponse.from(workItems.saveAndFlush(item));
+    }
+
+    /** The group the item belongs to (same parent, or the project's epics), locked for this transaction. */
+    private List<WorkItem> lockSiblings(Long projectId, WorkItem parent) {
+        return parent == null ? workItems.lockRootItems(projectId) : workItems.lockChildren(parent.getId());
     }
 
     private WorkItem findInProject(Long projectId, Long id) {
