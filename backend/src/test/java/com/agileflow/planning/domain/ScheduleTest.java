@@ -14,7 +14,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Rules between the releases of one planning (US-14): unique names, no shared day. */
-class ReleasePlanTest {
+class ScheduleTest {
 
     private final Planning planning =
             new Project(new Team("Core"), new ProjectDetails("AgileFlow", "AGF", null, null, null, null)).getPlanning();
@@ -36,34 +36,34 @@ class ReleasePlanTest {
 
     @Test
     void aReleaseInAFreePeriodWithANewNameFits() {
-        assertThatCode(() -> ReleasePlan.checkFits(List.of(r1, r2), release("R3 Board", "2027-05-03", "2027-06-25")))
+        assertThatCode(() -> Schedule.checkFits(List.of(r1, r2), release("R3 Board", "2027-05-03", "2027-06-25")))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> ReleasePlan.checkFits(List.of(), r1)).doesNotThrowAnyException();
+        assertThatCode(() -> Schedule.checkFits(List.of(), r1)).doesNotThrowAnyException();
     }
 
     @Test
     void aReleaseBetweenTwoOthersFitsWhenItSharesNoDay() {
-        assertThatCode(() -> ReleasePlan.checkFits(List.of(r1, r2), release("Gap", "2027-02-27", "2027-02-28")))
+        assertThatCode(() -> Schedule.checkFits(List.of(r1, r2), release("Gap", "2027-02-27", "2027-02-28")))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void aDuplicateNameIsAConflictOnNameWhateverTheCase() {
         assertConflictOn("name", "R1 Foundations",
-                () -> ReleasePlan.checkFits(List.of(r1, r2), release("r1 foundations", "2027-05-03", "2027-06-25")));
+                () -> Schedule.checkFits(List.of(r1, r2), release("r1 foundations", "2027-05-03", "2027-06-25")));
     }
 
     @Test
     void sharingEvenOneDayIsAConflictOnStartDateNamingTheOtherRelease() {
         assertConflictOn("startDate", "R2 Planning",
-                () -> ReleasePlan.checkFits(List.of(r1, r2), release("R3 Board", "2027-04-30", "2027-06-25")));
+                () -> Schedule.checkFits(List.of(r1, r2), release("R3 Board", "2027-04-30", "2027-06-25")));
         assertConflictOn("startDate", "R1 Foundations",
-                () -> ReleasePlan.checkFits(List.of(r1, r2), release("R0 Early", "2027-01-01", "2027-01-04")));
+                () -> Schedule.checkFits(List.of(r1, r2), release("R0 Early", "2027-01-01", "2027-01-04")));
     }
 
     @Test
     void theNameIsCheckedBeforeTheDates() {
         assertConflictOn("name", "R1 Foundations",
-                () -> ReleasePlan.checkFits(List.of(r1), release("R1 FOUNDATIONS", "2027-01-04", "2027-02-26")));
+                () -> Schedule.checkFits(List.of(r1), release("R1 FOUNDATIONS", "2027-01-04", "2027-02-26")));
     }
 }

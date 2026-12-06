@@ -6,7 +6,7 @@ import com.agileflow.planning.api.CreateReleaseRequest;
 import com.agileflow.planning.api.PlanningResponse;
 import com.agileflow.planning.api.ReleaseResponse;
 import com.agileflow.planning.domain.Release;
-import com.agileflow.planning.domain.ReleasePlan;
+import com.agileflow.planning.domain.Schedule;
 import com.agileflow.planning.infrastructure.PlanningRepository;
 import com.agileflow.planning.infrastructure.ReleaseRepository;
 import com.agileflow.project.application.ProjectService;
@@ -64,7 +64,7 @@ public class PlanningService {
         Planning planning = plannings.lockById(project.getPlanning().getId())
                 .orElseThrow(() -> new IllegalStateException("Project " + projectId + " has no planning"));
         Release release = new Release(planning, request.name(), request.startDate(), request.endDate());
-        ReleasePlan.checkFits(releases.findByPlanningIdOrderByStartDateAscIdAsc(planning.getId()), release);
+        Schedule.checkFits(releases.findByPlanningIdOrderByStartDateAscIdAsc(planning.getId()), release);
         Release saved = releases.saveAndFlush(release);
         log.info("Release created: id={} projectId={} {}..{} by userId={}",
                 saved.getId(), projectId, saved.getStartDate(), saved.getEndDate(), actor.userId());
