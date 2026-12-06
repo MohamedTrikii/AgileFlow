@@ -18,6 +18,8 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * An item of a project backlog: epic, feature, user story or task (US-07). Its type and parent are
@@ -65,6 +67,7 @@ public class WorkItem {
     private WorkItemState state = WorkItemState.NEW;
 
     @Column(name = "story_points")
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     private Integer storyPoints;
 
     @Column(name = "acceptance_criteria", length = MAX_ACCEPTANCE_CRITERIA_LENGTH)
