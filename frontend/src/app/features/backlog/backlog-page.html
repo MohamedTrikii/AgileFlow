@@ -1,0 +1,105 @@
+<a class="back" [routerLink]="['/projects', id()]">
+  <mat-icon>arrow_back</mat-icon> Back to the project
+</a>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the backlog" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading" role="status" aria-label="Loading the backlog">
+    <mat-spinner diameter="36" />
+  </div>
+} @else if (backlog(); as b) {
+  <section class="page-header header-row">
+    <div>
+      <h1>Backlog · {{ b.projectKey }}</h1>
+      <p>{{ b.projectName }} — epics and their features.</p>
+    </div>
+    @if (b.canEdit) {
+      <button mat-flat-button type="button" (click)="createEpic()">
+        <mat-icon>add</mat-icon> New epic
+      </button>
+    }
+  </section>
+
+  @if (tree().length === 0) {
+    <app-empty-state
+      title="The backlog is empty"
+      [message]="
+        b.canEdit
+          ? 'Start with an epic: a large goal that features will split.'
+          : 'The product owner has not created any epic yet.'
+      "
+    >
+      @if (b.canEdit) {
+        <button mat-flat-button type="button" (click)="createEpic()">
+          <mat-icon>add</mat-icon> Create the first epic
+        </button>
+      }
+    </app-empty-state>
+  } @else {
+    <ul class="tree" aria-label="Backlog">
+      @for (epic of tree(); track epic.item.id) {
+        <li class="panel epic">
+          <div class="row">
+            <span class="type epic-type">Epic</span>
+            <span class="title">{{ epic.item.title }}</span>
+            <span class="priority" [attr.data-priority]="epic.item.priority">{{
+              priorityLabel(epic.item.priority)
+            }}</span>
+            <span class="state">{{ epic.item.state }}</span>
+            @if (b.canEdit) {
+              <button
+                mat-icon-button
+                type="button"
+                matTooltip="Edit the epic"
+                [attr.aria-label]="'Edit epic ' + epic.item.title"
+                (click)="edit(epic.item)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'Add a feature to ' + epic.item.title"
+                (click)="createChild(epic.item, 'FEATURE')"
+              >
+                <mat-icon>add</mat-icon> Feature
+              </button>
+            }
+          </div>
+          @if (epic.item.description) {
+            <p class="description">{{ epic.item.description }}</p>
+          }
+
+          @if (epic.children.length === 0) {
+            <p class="muted">No feature yet.</p>
+          } @else {
+            <ul class="children">
+              @for (feature of epic.children; track feature.item.id) {
+                <li class="row child">
+                  <span class="type">Feature</span>
+                  <span class="title">{{ feature.item.title }}</span>
+                  <span class="priority" [attr.data-priority]="feature.item.priority">{{
+                    priorityLabel(feature.item.priority)
+                  }}</span>
+                  <span class="state">{{ feature.item.state }}</span>
+                  @if (b.canEdit) {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      matTooltip="Edit the feature"
+                      [attr.aria-label]="'Edit feature ' + feature.item.title"
+                      (click)="edit(feature.item)"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ul>
+  }
+}

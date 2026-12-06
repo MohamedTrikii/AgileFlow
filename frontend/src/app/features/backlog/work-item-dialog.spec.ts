@@ -1,0 +1,112 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { of, throwError } from 'rxjs';
+import { WorkItem } from './backlog.model';
+import { BacklogService } from './backlog.service';
+import { WorkItemDialog, WorkItemDialogData } from './work-item-dialog';
+
+const epic: WorkItem = {
+  id: 1,
+  type: 'EPIC',
+  parentId: null,
+  title: 'Sprint planning',
+  description: null,
+  priority: 'MUST',
+  state: 'NEW',
+  createdAt: '2026-12-06T08:00:00Z',
+  updatedAt: '2026-12-06T08:00:00Z',
+};
+
+describe('WorkItemDialog', () => {
+  const service = { create: vi.fn(), update: vi.fn() };
+  const dialogRef = { close: vi.fn() };
+
+  async function setup(data: WorkItemDialogData) {
+    vi.resetAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [WorkItemDialog],
+      providers: [
+        { provide: BacklogService, useValue: service },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(WorkItemDialog);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const type = (name: string, value: string) => {
+      const input = el.querySelector(`[formControlName="${name}"]`) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const submit = () => {
+      (el.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+    return { el, type, submit };
+  }
+
+  it('creates a feature under its epic with a trimmed title', async () => {
+    const saved = { ...epic, id: 2, type: 'FEATURE' as const, parentId: 1, title: 'Releases' };
+    const { el, type, submit } = await setup({
+      mode: 'create',
+      projectId: 7,
+      type: 'FEATURE',
+      parent: epic,
+    });
+    service.create.mockReturnValue(of(saved));
+
+    expect(el.textContent).toContain('New feature');
+    expect(el.textContent).toContain('Under: Sprint planning');
+    type('title', '  Releases  ');
+    submit();
+
+    expect(service.create).toHaveBeenCalledWith(7, {
+      type: 'FEATURE',
+      parentId: 1,
+      title: 'Releases',
+      description: null,
+      priority: 'SHOULD',
+    });
+    expect(dialogRef.close).toHaveBeenCalledWith(saved);
+  });
+
+  it('does not call the API with a title shorter than 3 characters', async () => {
+    const { el, type, submit } = await setup({
+      mode: 'create',
+      projectId: 7,
+      type: 'EPIC',
+      parent: null,
+    });
+    type('title', 'ab');
+    submit();
+
+    expect(service.create).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('At least 3 characters');
+  });
+
+  it('edits an item and shows a server error on the parent in the banner', async () => {
+    const { el, submit } = await setup({ mode: 'edit', projectId: 7, item: epic });
+    service.update.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { status: 403, message: 'Only the product owner', fieldErrors: [] },
+          }),
+      ),
+    );
+
+    expect(el.textContent).toContain('Edit epic');
+    submit();
+
+    expect(service.update).toHaveBeenCalledWith(7, 1, {
+      title: 'Sprint planning',
+      description: null,
+      priority: 'MUST',
+    });
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Only the product owner');
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+});

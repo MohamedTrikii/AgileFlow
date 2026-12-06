@@ -111,6 +111,17 @@ public class ProjectService {
         log.info("Project deleted: id={} key={} by userId={}", id, project.getKey(), actor.userId());
     }
 
+    /**
+     * The project, for other features that attach data to it (backlog), after checking the actor may see
+     * it: 404 when it does not exist, 403 when the actor is not in its team.
+     */
+    @Transactional(readOnly = true)
+    public Project requireVisibleProject(Long id, AuthenticatedUser actor) {
+        Project project = findOrThrow(id);
+        ensureCanSee(project, actor);
+        return project;
+    }
+
     private Project findOrThrow(Long id) {
         return projects.findWithTeamById(id)
                 .orElseThrow(() -> new NotFoundException("Project " + id + " not found"));
