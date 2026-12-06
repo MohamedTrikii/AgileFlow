@@ -79,6 +79,10 @@ public class WorkItem {
     @Column(name = "remaining_hours", precision = 4, scale = 1)
     private BigDecimal remainingHours;
 
+    /** Position among the siblings, from 0 (US-11); kept gapless by {@link BacklogRanking}. */
+    @Column(nullable = false)
+    private int rank;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -160,6 +164,19 @@ public class WorkItem {
         }
     }
 
+    /** Sets the position among the siblings; only {@link BacklogRanking} and the creation decide it. */
+    void rankAt(int position) {
+        if (position < 0) {
+            throw new IllegalArgumentException("A rank is never negative");
+        }
+        this.rank = position;
+    }
+
+    /** Places a new item at the end of its group of {@code siblingCount} items. */
+    public void placeLast(int siblingCount) {
+        rankAt(siblingCount);
+    }
+
     /** Whether this item is in the backlog of {@code other}. */
     public boolean belongsTo(Project other) {
         return Objects.equals(getProject().getId(), other.getId());
@@ -235,6 +252,10 @@ public class WorkItem {
 
     public String getAcceptanceCriteria() {
         return acceptanceCriteria;
+    }
+
+    public int getRank() {
+        return rank;
     }
 
     public BigDecimal getRemainingHours() {

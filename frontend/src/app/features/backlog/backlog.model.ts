@@ -17,6 +17,8 @@ export interface WorkItem {
   readonly acceptanceCriteria: string | null;
   /** Tasks only: hours of work left. */
   readonly remainingHours: number | null;
+  /** Position among the items with the same parent, from 0 (US-11). */
+  readonly rank: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -53,6 +55,8 @@ export interface CreateWorkItemPayload extends UpdateWorkItemPayload {
 export interface WorkItemNode {
   readonly item: WorkItem;
   readonly children: readonly WorkItemNode[];
+  /** Shown only because a descendant matches the filters (US-11). */
+  readonly dimmed?: boolean;
 }
 
 export const PRIORITIES: readonly { value: Priority; label: string }[] = [
@@ -115,4 +119,73 @@ export function buildTree(items: readonly WorkItem[]): WorkItemNode[] {
     children: (childrenOf.get(item.id) ?? []).map(toNode),
   });
   return (childrenOf.get(null) ?? []).map(toNode);
+}
+
+export const STATE_LABELS: Readonly<Record<WorkItemState, string>> = { NEW: 'New' };
+
+/** Filters of the backlog page (US-11); null means any value. */
+export interface BacklogFilter {
+  readonly type: WorkItemType | null;
+  readonly state: WorkItemState | null;
+  readonly priority: Priority | null;
+}
+
+export const NO_FILTER: BacklogFilter = { type: null, state: null, priority: null };
+
+export function isFiltering(filter: BacklogFilter): boolean {
+  return filter.type !== null || filter.state !== null || filter.priority !== null;
+}
+
+function matches(item: WorkItem, filter: BacklogFilter): boolean {
+  return (
+    (filter.type === null || item.type === filter.type) &&
+    (filter.state === null || item.state === filter.state) &&
+    (filter.priority === null || item.priority === filter.priority)
+  );
+}
+
+/**
+ * Keeps the items that match the filter, with their ancestors so the tree keeps its context; an ancestor
+ * that does not match itself is marked `dimmed`.
+ */
+export function filterTree(
+  nodes: readonly WorkItemNode[],
+  filter: BacklogFilter,
+): readonly WorkItemNode[] {
+  if (!isFiltering(filter)) {
+    return nodes;
+  }
+  const visit = (node: WorkItemNode): WorkItemNode | null => {
+    const children = node.children.map(visit).filter((child) => child !== null);
+    const itself = matches(node.item, filter);
+    return itself || children.length > 0 ? { item: node.item, children, dimmed: !itself } : null;
+  };
+  return nodes.map(visit).filter((node) => node !== null);
+}
+
+/** Every sibling group in rank order, ties by id, as the server lists them. */
+export function sortByRank(items: readonly WorkItem[]): WorkItem[] {
+  return [...items].sort((a, b) => a.rank - b.rank || a.id - b.id);
+}
+
+/** The items once `moved` is at `target` in its sibling group, ranks renumbered from 0 (as the server does). */
+export function moveInGroup(
+  items: readonly WorkItem[],
+  moved: WorkItem,
+  target: number,
+): WorkItem[] {
+  const group = sortByRank(items.filter((item) => item.parentId === moved.parentId));
+  const others = group.filter((item) => item.id !== moved.id);
+  others.splice(target, 0, moved);
+  const newRank = new Map(others.map((item, position) => [item.id, position]));
+  return items.map((item) => {
+    const rank = newRank.get(item.id);
+    return rank === undefined ? item : { ...item, rank };
+  });
+}
+
+/** The items with the server's answer for one sibling group put in place. */
+export function mergeGroup(items: readonly WorkItem[], group: readonly WorkItem[]): WorkItem[] {
+  const fromServer = new Map(group.map((item) => [item.id, item]));
+  return items.map((item) => fromServer.get(item.id) ?? item);
 }

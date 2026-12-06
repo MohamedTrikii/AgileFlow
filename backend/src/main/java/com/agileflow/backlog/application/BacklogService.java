@@ -4,6 +4,7 @@ import com.agileflow.backlog.api.BacklogResponse;
 import com.agileflow.backlog.api.CreateWorkItemRequest;
 import com.agileflow.backlog.api.UpdateWorkItemRequest;
 import com.agileflow.backlog.api.WorkItemResponse;
+import com.agileflow.backlog.domain.BacklogRanking;
 import com.agileflow.backlog.domain.WorkItem;
 import com.agileflow.backlog.domain.WorkItemType;
 import com.agileflow.backlog.infrastructure.WorkItemRepository;
@@ -12,6 +13,7 @@ import com.agileflow.common.error.NotFoundException;
 import com.agileflow.common.security.AuthenticatedUser;
 import com.agileflow.project.application.ProjectService;
 import com.agileflow.project.domain.Project;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -50,7 +52,7 @@ public class BacklogService {
                 project.getName(),
                 isProductOwnerOrAdmin(project, actor),
                 true,
-                workItems.findByProjectIdOrderByIdAsc(projectId).stream().map(WorkItemResponse::from).toList());
+                workItems.findByProjectIdOrderByRankAscIdAsc(projectId).stream().map(WorkItemResponse::from).toList());
     }
 
     /** One item of the project's backlog. */
@@ -66,7 +68,9 @@ public class BacklogService {
         Project project = projectService.requireVisibleProject(projectId, actor);
         ensureCanEdit(project, request.type(), actor);
         WorkItem parent = request.parentId() == null ? null : findParent(request.parentId());
-        WorkItem saved = workItems.saveAndFlush(new WorkItem(project, request.type(), parent, request.content()));
+        WorkItem item = new WorkItem(project, request.type(), parent, request.content());
+        item.placeLast(lockSiblings(projectId, item.parentId()).size());
+        WorkItem saved = workItems.saveAndFlush(item);
         log.info("Work item created: id={} type={} projectId={} by userId={}",
                 saved.getId(), saved.getType(), projectId, actor.userId());
         return WorkItemResponse.from(saved);
@@ -80,6 +84,26 @@ public class BacklogService {
         ensureCanEdit(project, item.getType(), actor);
         item.edit(request.content());
         return WorkItemResponse.from(workItems.saveAndFlush(item));
+    }
+
+    /**
+     * Moves an item among its siblings (US-11) and answers the group in its new order. Who may move it is who
+     * may edit its type.
+     */
+    @Transactional
+    public List<WorkItemResponse> move(Long projectId, Long id, int rank, AuthenticatedUser actor) {
+        Project project = projectService.requireVisibleProject(projectId, actor);
+        WorkItem item = findInProject(projectId, id);
+        ensureCanEdit(project, item.getType(), actor);
+        List<WorkItem> group = BacklogRanking.move(lockSiblings(projectId, item.parentId()), item, rank);
+        workItems.flush();
+        log.info("Work item moved: id={} rank={} projectId={} by userId={}", id, rank, projectId, actor.userId());
+        return group.stream().map(WorkItemResponse::from).toList();
+    }
+
+    /** The group of items under {@code parentId} (the project's epics when null), locked for this transaction. */
+    private List<WorkItem> lockSiblings(Long projectId, Long parentId) {
+        return parentId == null ? workItems.lockRootItems(projectId) : workItems.lockChildren(parentId);
     }
 
     private WorkItem findInProject(Long projectId, Long id) {
