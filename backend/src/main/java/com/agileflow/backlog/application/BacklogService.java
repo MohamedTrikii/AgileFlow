@@ -44,6 +44,7 @@ public class BacklogService {
                 project.getKey(),
                 project.getName(),
                 canEdit(project, actor),
+                canEdit(project, actor),
                 workItems.findByProjectIdOrderByIdAsc(projectId).stream().map(WorkItemResponse::from).toList());
     }
 

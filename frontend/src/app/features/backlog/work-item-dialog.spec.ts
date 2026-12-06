@@ -16,6 +16,7 @@ const epic: WorkItem = {
   state: 'NEW',
   storyPoints: null,
   acceptanceCriteria: null,
+  remainingHours: null,
   createdAt: '2026-12-06T08:00:00Z',
   updatedAt: '2026-12-06T08:00:00Z',
 };
@@ -72,6 +73,7 @@ describe('WorkItemDialog', () => {
       priority: 'SHOULD',
       storyPoints: null,
       acceptanceCriteria: null,
+      remainingHours: null,
     });
     expect(dialogRef.close).toHaveBeenCalledWith(saved);
   });
@@ -111,6 +113,7 @@ describe('WorkItemDialog', () => {
       priority: 'MUST',
       storyPoints: null,
       acceptanceCriteria: null,
+      remainingHours: null,
     });
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Only the product owner');
     expect(dialogRef.close).not.toHaveBeenCalled();
@@ -143,6 +146,7 @@ describe('WorkItemDialog', () => {
       priority: 'SHOULD',
       storyPoints: 5,
       acceptanceCriteria: 'Given a ready item',
+      remainingHours: null,
     });
   });
 

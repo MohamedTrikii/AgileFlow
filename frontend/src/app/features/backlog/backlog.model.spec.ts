@@ -11,6 +11,7 @@ function item(id: number, type: WorkItem['type'], parentId: number | null): Work
     state: 'NEW',
     storyPoints: null,
     acceptanceCriteria: null,
+    remainingHours: null,
     createdAt: '2026-12-06T08:00:00Z',
     updatedAt: '2026-12-06T08:00:00Z',
   };

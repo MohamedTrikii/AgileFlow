@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 
 /** Body of POST /api/projects/{projectId}/work-items. Only these fields are writable. */
 @Schema(name = "CreateWorkItemRequest")
@@ -32,9 +33,12 @@ public record CreateWorkItemRequest(
         @Schema(description = "User stories only")
         @Size(max = WorkItem.MAX_ACCEPTANCE_CRITERIA_LENGTH,
                 message = "Acceptance criteria must be at most 4000 characters")
-        String acceptanceCriteria) {
+        String acceptanceCriteria,
+
+        @Schema(example = "6", description = "Tasks only, required: 0 to 999.5 hours in steps of 0.5")
+        BigDecimal remainingHours) {
 
     public WorkItemContent content() {
-        return new WorkItemContent(title, description, priority, storyPoints, acceptanceCriteria, null);
+        return new WorkItemContent(title, description, priority, storyPoints, acceptanceCriteria, remainingHours);
     }
 }

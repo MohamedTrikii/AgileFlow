@@ -1,5 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,7 +19,10 @@ import { applyFieldErrors, errorMessage, toApiError } from '../../core/api/api-e
 import {
   ACCEPTANCE_CRITERIA_MAX,
   DESCRIPTION_MAX,
+  isHalfHourStep,
   Priority,
+  REMAINING_HOURS_MAX,
+  REMAINING_HOURS_STEP,
   STORY_POINTS,
   PRIORITIES,
   TITLE_MAX,
@@ -23,6 +33,12 @@ import {
   WorkItemType,
 } from './backlog.model';
 import { BacklogService } from './backlog.service';
+
+/** A number of hours must be a whole number of half hours. */
+function halfHourStep(control: AbstractControl<number | null>): ValidationErrors | null {
+  const hours = control.value;
+  return hours === null || isHalfHourStep(hours) ? null : { halfHour: true };
+}
 
 /** Create a child of `parent` (or an epic when `parent` is null), or edit `item`. */
 export type WorkItemDialogData =
@@ -61,6 +77,8 @@ export class WorkItemDialog {
     this.data.mode === 'edit' ? this.data.item.type : this.data.type;
   /** Story points and acceptance criteria only exist on a user story (US-08). */
   protected readonly isStory = this.itemType === 'USER_STORY';
+  /** Remaining hours only exist on a task, where they are required (US-09). */
+  protected readonly isTask = this.itemType === 'TASK';
 
   protected readonly priorities = PRIORITIES;
   protected readonly storyPoints = STORY_POINTS;
@@ -69,6 +87,8 @@ export class WorkItemDialog {
     titleMax: TITLE_MAX,
     descriptionMax: DESCRIPTION_MAX,
     criteriaMax: ACCEPTANCE_CRITERIA_MAX,
+    hoursMax: REMAINING_HOURS_MAX,
+    hoursStep: REMAINING_HOURS_STEP,
   };
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
@@ -98,6 +118,16 @@ export class WorkItemDialog {
     acceptanceCriteria: new FormControl(this.initial?.acceptanceCriteria ?? '', {
       nonNullable: true,
       validators: [Validators.maxLength(ACCEPTANCE_CRITERIA_MAX)],
+    }),
+    remainingHours: new FormControl<number | null>(this.initial?.remainingHours ?? null, {
+      validators: this.isTask
+        ? [
+            Validators.required,
+            Validators.min(0),
+            Validators.max(REMAINING_HOURS_MAX),
+            halfHourStep,
+          ]
+        : [],
     }),
   });
 
@@ -141,6 +171,7 @@ export class WorkItemDialog {
       priority: v.priority,
       storyPoints: this.isStory ? v.storyPoints : null,
       acceptanceCriteria: this.isStory ? v.acceptanceCriteria.trim() || null : null,
+      remainingHours: this.isTask ? v.remainingHours : null,
     };
   }
 }

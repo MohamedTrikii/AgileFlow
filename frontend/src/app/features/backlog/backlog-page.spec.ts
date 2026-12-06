@@ -17,13 +17,21 @@ const epic: WorkItem = {
   state: 'NEW',
   storyPoints: null,
   acceptanceCriteria: null,
+  remainingHours: null,
   createdAt: '2026-12-06T08:00:00Z',
   updatedAt: '2026-12-06T08:00:00Z',
 };
 const feature: WorkItem = { ...epic, id: 2, type: 'FEATURE', parentId: 1, title: 'Releases' };
 
 function backlog(canEdit: boolean, items: WorkItem[]): Backlog {
-  return { projectId: 7, projectKey: 'AGF', projectName: 'AgileFlow', canEdit, items };
+  return {
+    projectId: 7,
+    projectKey: 'AGF',
+    projectName: 'AgileFlow',
+    canEdit,
+    canEditTasks: canEdit,
+    items,
+  };
 }
 
 describe('BacklogPage', () => {
