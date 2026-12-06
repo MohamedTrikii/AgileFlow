@@ -1,0 +1,66 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  color: var(--af-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--af-primary);
+  }
+}
+
+.header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  padding: 4rem 0;
+}
+
+.releases {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.release {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  mat-icon {
+    color: var(--af-primary);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0.15rem 0 0;
+    font-size: 0.875rem;
+    color: var(--af-muted);
+  }
+}
+
+.release-main {
+  flex: 1 1 auto;
+}
+
+.weeks {
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
