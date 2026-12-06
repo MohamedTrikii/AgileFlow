@@ -1,0 +1,220 @@
+package com.agileflow.backlog;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.agileflow.TestcontainersConfiguration;
+import com.agileflow.backlog.infrastructure.WorkItemRepository;
+import com.agileflow.identity.domain.AppUser;
+import com.agileflow.identity.domain.SystemRole;
+import com.agileflow.identity.infrastructure.JwtTokenIssuer;
+import com.agileflow.identity.infrastructure.UserRepository;
+import com.agileflow.project.domain.Project;
+import com.agileflow.project.domain.ProjectDetails;
+import com.agileflow.project.infrastructure.ProjectRepository;
+import com.agileflow.team.domain.ProjectRole;
+import com.agileflow.team.domain.Team;
+import com.agileflow.team.infrastructure.TeamRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+/** US-07 end to end against PostgreSQL and the real Flyway migrations. */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class BacklogApiIntegrationTest {
+
+    @Autowired
+    TestRestTemplate http;
+
+    @Autowired
+    WorkItemRepository workItems;
+
+    @Autowired
+    ProjectRepository projects;
+
+    @Autowired
+    TeamRepository teams;
+
+    @Autowired
+    UserRepository users;
+
+    @Autowired
+    JwtTokenIssuer issuer;
+
+    AppUser po;
+    AppUser dev;
+    AppUser outsider;
+    Project project;
+    Project otherProject;
+
+    @BeforeEach
+    void seed() {
+        cleanUp();
+        teams.deleteAll();
+        users.deleteAll();
+        po = users.save(new AppUser("po@agileflow.io", "hash", "Nour PO", SystemRole.OPERATOR));
+        dev = users.save(new AppUser("dev@agileflow.io", "hash", "Karim Dev", SystemRole.OPERATOR));
+        outsider = users.save(new AppUser("out@agileflow.io", "hash", "Omar Out", SystemRole.OPERATOR));
+        Team team = new Team("Core");
+        team.addMember(po, ProjectRole.PRODUCT_OWNER);
+        team.addMember(dev, ProjectRole.DEVELOPER);
+        team = teams.saveAndFlush(team);
+        project = projects.saveAndFlush(new Project(team, details("AGF")));
+        otherProject = projects.saveAndFlush(new Project(team, details("WEB")));
+    }
+
+    /** Work items and projects reference teams and users: remove them so other classes can clear those. */
+    @AfterEach
+    void cleanUp() {
+        workItems.deleteAllInBatch();
+        projects.deleteAllInBatch();
+    }
+
+    private static ProjectDetails details(String key) {
+        return new ProjectDetails("Project " + key, key, null, null, null, null);
+    }
+
+    private ResponseEntity<JsonNode> call(HttpMethod method, String path, Object body, AppUser actor) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(issuer.issue(actor).value());
+        return http.exchange(path, method, new HttpEntity<>(body, headers), JsonNode.class);
+    }
+
+    private static String items(Project p) {
+        return "/api/projects/" + p.getId() + "/work-items";
+    }
+
+    private static Map<String, Object> item(String type, Long parentId, String title) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("type", type);
+        body.put("parentId", parentId);
+        body.put("title", title);
+        body.put("priority", "MUST");
+        return body;
+    }
+
+    private long createEpic(Project p) {
+        return call(HttpMethod.POST, items(p), item("EPIC", null, "Sprint planning"), po).getBody().get("id").asLong();
+    }
+
+    @Test
+    void theProductOwnerCreatesAnEpicAndAFeatureUnderIt() {
+        ResponseEntity<JsonNode> epic = call(HttpMethod.POST, items(project), item("EPIC", null, "Sprint planning"), po);
+        assertThat(epic.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(epic.getBody().get("state").asText()).isEqualTo("NEW");
+        long epicId = epic.getBody().get("id").asLong();
+
+        ResponseEntity<JsonNode> feature = call(HttpMethod.POST, items(project), item("FEATURE", epicId, "Releases"), po);
+        assertThat(feature.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(feature.getBody().get("parentId").asLong()).isEqualTo(epicId);
+
+        JsonNode backlog = call(HttpMethod.GET, "/api/projects/" + project.getId() + "/backlog", null, po).getBody();
+        assertThat(backlog.get("canEdit").asBoolean()).isTrue();
+        assertThat(backlog.get("items")).hasSize(2);
+    }
+
+    @Test
+    void theHierarchyIsEnforcedOnParentId() {
+        long epicId = createEpic(project);
+
+        assertParentRefused(item("EPIC", epicId, "Nested epic"));
+        assertParentRefused(item("FEATURE", null, "Orphan feature"));
+        long featureId = call(HttpMethod.POST, items(project), item("FEATURE", epicId, "Releases"), po)
+                .getBody().get("id").asLong();
+        assertParentRefused(item("FEATURE", featureId, "Feature in a feature"));
+    }
+
+    @Test
+    void theParentMustBeInTheSameProjectAndExist() {
+        long otherEpic = createEpic(otherProject);
+
+        assertParentRefused(item("FEATURE", otherEpic, "Cross project"));
+        assertThat(call(HttpMethod.POST, items(project), item("FEATURE", 999_999L, "Unknown"), po).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void validatesTitleLengthAndPriority() {
+        assertThat(call(HttpMethod.POST, items(project), item("EPIC", null, "ab"), po).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(call(HttpMethod.POST, items(project), item("EPIC", null, "a".repeat(201)), po).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        Map<String, Object> noPriority = item("EPIC", null, "Planning");
+        noPriority.remove("priority");
+        ResponseEntity<JsonNode> refused = call(HttpMethod.POST, items(project), noPriority, po);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("priority");
+    }
+
+    @Test
+    void editChangesTheContentOnly() {
+        long epicId = createEpic(project);
+
+        ResponseEntity<JsonNode> edited = call(HttpMethod.PUT, items(project) + "/" + epicId,
+                Map.of("title", "Renamed epic", "priority", "COULD"), po);
+
+        assertThat(edited.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(edited.getBody().get("title").asText()).isEqualTo("Renamed epic");
+        assertThat(edited.getBody().get("priority").asText()).isEqualTo("COULD");
+        assertThat(edited.getBody().get("type").asText()).isEqualTo("EPIC");
+    }
+
+    @Test
+    void aWorkItemIsOnlyReachableThroughItsOwnProject() {
+        long epicId = createEpic(project);
+
+        assertThat(call(HttpMethod.GET, items(otherProject) + "/" + epicId, null, po).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void aTeamMemberWhoIsNotTheProductOwnerReadsButCannotCreateOrEdit() {
+        long epicId = createEpic(project);
+
+        assertThat(call(HttpMethod.POST, items(project), item("EPIC", null, "Developer epic"), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.PUT, items(project) + "/" + epicId,
+                        Map.of("title", "Hijacked", "priority", "WONT"), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+
+        JsonNode backlog = call(HttpMethod.GET, "/api/projects/" + project.getId() + "/backlog", null, dev).getBody();
+        assertThat(backlog.get("canEdit").asBoolean()).isFalse();
+        assertThat(backlog.get("items").get(0).get("title").asText()).isEqualTo("Sprint planning");
+    }
+
+    @Test
+    void someoneOutsideTheTeamCannotReadOrChangeTheBacklog() {
+        long epicId = createEpic(project);
+
+        assertThat(call(HttpMethod.GET, "/api/projects/" + project.getId() + "/backlog", null, outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.GET, items(project) + "/" + epicId, null, outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, items(project), item("EPIC", null, "Intruder"), outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void refusesAnAnonymousCall() {
+        assertThat(http.getForEntity("/api/projects/" + project.getId() + "/backlog", JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    private void assertParentRefused(Map<String, Object> body) {
+        ResponseEntity<JsonNode> refused = call(HttpMethod.POST, items(project), body, po);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("parentId");
+    }
+}
