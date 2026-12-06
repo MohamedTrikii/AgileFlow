@@ -1,14 +1,31 @@
 package com.agileflow.backlog.infrastructure;
 
 import com.agileflow.backlog.domain.WorkItem;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface WorkItemRepository extends JpaRepository<WorkItem, Long> {
 
-    /** The whole backlog of a project, oldest first (ranking arrives with US-11). */
-    List<WorkItem> findByProjectIdOrderByIdAsc(Long projectId);
+    /** The whole backlog of a project, each sibling group in rank order (US-11). */
+    List<WorkItem> findByProjectIdOrderByRankAscIdAsc(Long projectId);
 
     Optional<WorkItem> findByIdAndProjectId(Long id, Long projectId);
+
+    /**
+     * The epics of a project in rank order, locked until the transaction ends, so two reorders or creations
+     * in the same group run one after the other.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select w from WorkItem w where w.project.id = :projectId and w.parent is null order by w.rank, w.id")
+    List<WorkItem> lockRootItems(@Param("projectId") Long projectId);
+
+    /** The children of {@code parentId} in rank order, locked like {@link #lockRootItems(Long)}. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select w from WorkItem w where w.parent.id = :parentId order by w.rank, w.id")
+    List<WorkItem> lockChildren(@Param("parentId") Long parentId);
 }

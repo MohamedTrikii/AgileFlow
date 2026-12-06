@@ -3,7 +3,7 @@ import { Observable } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 import { Backlog, CreateWorkItemPayload, UpdateWorkItemPayload, WorkItem } from './backlog.model';
 
-/** API operations for a project's backlog (US-07). */
+/** API operations for a project's backlog (US-07, US-11). */
 @Injectable({ providedIn: 'root' })
 export class BacklogService {
   private readonly api = inject(ApiService);
@@ -18,5 +18,10 @@ export class BacklogService {
 
   update(projectId: number, id: number, payload: UpdateWorkItemPayload): Observable<WorkItem> {
     return this.api.put<WorkItem>(`/projects/${projectId}/work-items/${id}`, payload);
+  }
+
+  /** Moves an item among its siblings; answers the whole group in its new order (US-11). */
+  move(projectId: number, id: number, rank: number): Observable<WorkItem[]> {
+    return this.api.patch<WorkItem[]>(`/projects/${projectId}/work-items/${id}/rank`, { rank });
   }
 }

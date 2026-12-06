@@ -1,3 +1,5 @@
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,36 +11,56 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, finalize } from 'rxjs';
 import { errorMessage } from '../../core/api/api-error';
 import { EmptyState, ErrorState } from '../../shared/states';
 import {
   Backlog,
+  BacklogFilter,
   buildTree,
   canEditType,
   CHILD_TYPE,
+  filterTree,
+  isFiltering,
+  mergeGroup,
+  moveInGroup,
+  NO_FILTER,
+  PRIORITIES,
   priorityLabel,
+  sortByRank,
+  STATE_LABELS,
   TYPE_LABELS,
   WorkItem,
+  WorkItemNode,
+  WorkItemState,
   WorkItemType,
 } from './backlog.model';
 import { BacklogService } from './backlog.service';
 import { WorkItemDialog, WorkItemDialogData } from './work-item-dialog';
 
-/** The backlog of a project as a tree: epics, features, user stories, tasks (US-07, US-08, US-09). */
+/**
+ * The backlog of a project as a ranked tree: epics, features, user stories, tasks (US-07 to US-09). Items are
+ * reordered among their siblings by drag and drop or from the keyboard, and filtered (US-11).
+ */
 @Component({
   selector: 'app-backlog-page',
   imports: [
     NgTemplateOutlet,
     RouterLink,
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
     MatButtonModule,
+    MatFormFieldModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
     MatTooltipModule,
     EmptyState,
     ErrorState,
@@ -57,8 +79,21 @@ export class BacklogPage implements OnInit {
   protected readonly backlog = signal<Backlog | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+  /** A move the server refused; the tree is back in the server's order. */
+  protected readonly moveError = signal<string | null>(null);
+  /** A move is waiting for the server: the next one waits (US-11). */
+  protected readonly moving = signal(false);
 
-  protected readonly tree = computed(() => buildTree(this.backlog()?.items ?? []));
+  protected readonly filters = signal<BacklogFilter>(NO_FILTER);
+  protected readonly filtering = computed(() => isFiltering(this.filters()));
+
+  protected readonly tree = computed(() =>
+    filterTree(buildTree(sortByRank(this.backlog()?.items ?? [])), this.filters()),
+  );
+
+  protected readonly typeOptions = Object.entries(TYPE_LABELS) as [WorkItemType, string][];
+  protected readonly stateOptions = Object.entries(STATE_LABELS) as [WorkItemState, string][];
+  protected readonly priorityOptions = PRIORITIES;
   protected readonly priorityLabel = priorityLabel;
   protected readonly canEditType = canEditType;
 
@@ -79,6 +114,11 @@ export class BacklogPage implements OnInit {
     return `${item.remainingHours} hours remaining`;
   }
 
+  /** Whether the user may move this item: the same right as editing it, and no filter hiding siblings. */
+  protected canMove(backlog: Backlog, item: WorkItem): boolean {
+    return !this.filtering() && canEditType(backlog, item.type);
+  }
+
   ngOnInit(): void {
     this.load();
   }
@@ -86,7 +126,7 @@ export class BacklogPage implements OnInit {
   protected load(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.service.backlog(Number(this.id())).subscribe({
+    this.service.backlog(this.projectId()).subscribe({
       next: (backlog) => {
         this.backlog.set(backlog);
         this.loading.set(false);
@@ -95,6 +135,59 @@ export class BacklogPage implements OnInit {
         this.error.set(errorMessage(err));
         this.loading.set(false);
       },
+    });
+  }
+
+  protected setFilter(change: Partial<BacklogFilter>): void {
+    this.filters.update((current) => ({ ...current, ...change }));
+  }
+
+  protected clearFilters(): void {
+    this.filters.set(NO_FILTER);
+  }
+
+  protected drop(
+    event: CdkDragDrop<readonly WorkItemNode[], readonly WorkItemNode[], WorkItem>,
+  ): void {
+    if (event.previousIndex !== event.currentIndex) {
+      this.move(event.item.data, event.currentIndex);
+    }
+  }
+
+  /**
+   * Shows the new order at once, then puts the server's answer in place. One move at a time, so answers
+   * never arrive out of order. If the server refuses, the tree goes back to the order it had, then to the
+   * server's current order (someone else may have moved items meanwhile).
+   */
+  protected move(item: WorkItem, target: number): void {
+    const before = this.backlog();
+    if (!before || this.moving()) {
+      return;
+    }
+    this.moving.set(true);
+    this.moveError.set(null);
+    this.backlog.set({ ...before, items: moveInGroup(before.items, item, target) });
+    this.service
+      .move(this.projectId(), item.id, target)
+      .pipe(finalize(() => this.moving.set(false)))
+      .subscribe({
+        next: (group) =>
+          this.backlog.update((current) =>
+            current ? { ...current, items: mergeGroup(current.items, group) } : current,
+          ),
+        error: (err: unknown) => {
+          this.backlog.set(before);
+          this.moveError.set(errorMessage(err));
+          this.refresh();
+        },
+      });
+  }
+
+  /** Reloads the backlog without the loading state; on failure the restored order stays. */
+  private refresh(): void {
+    this.service.backlog(this.projectId()).subscribe({
+      next: (backlog) => this.backlog.set(backlog),
+      error: () => undefined,
     });
   }
 
