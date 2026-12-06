@@ -35,6 +35,11 @@ import {
 } from './backlog.model';
 import { BacklogService } from './backlog.service';
 
+/** Required, and spaces alone do not count (the server trims them away). */
+function notBlank(control: AbstractControl<string>): ValidationErrors | null {
+  return control.value.trim() ? null : { required: true };
+}
+
 /** A number of hours must be a whole number of half hours. */
 function halfHourStep(control: AbstractControl<number | null>): ValidationErrors | null {
   const hours = control.value;
@@ -126,7 +131,7 @@ export class WorkItemDialog {
     acceptanceCriteria: new FormControl(this.initial?.acceptanceCriteria ?? '', {
       nonNullable: true,
       validators: this.keepsReady
-        ? [Validators.required, Validators.maxLength(ACCEPTANCE_CRITERIA_MAX)]
+        ? [notBlank, Validators.maxLength(ACCEPTANCE_CRITERIA_MAX)]
         : [Validators.maxLength(ACCEPTANCE_CRITERIA_MAX)],
     }),
     remainingHours: new FormControl<number | null>(this.initial?.remainingHours ?? null, {
