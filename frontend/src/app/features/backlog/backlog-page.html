@@ -12,7 +12,7 @@
   <section class="page-header header-row">
     <div>
       <h1>Backlog · {{ b.projectKey }}</h1>
-      <p>{{ b.projectName }} — epics, features, user stories and tasks.</p>
+      <p>{{ b.projectName }} — epics, features, user stories and tasks, in rank order.</p>
     </div>
     @if (b.canEdit) {
       <button mat-flat-button type="button" (click)="createEpic()">
@@ -21,7 +21,7 @@
     }
   </section>
 
-  @if (tree().length === 0) {
+  @if (b.items.length === 0) {
     <app-empty-state
       title="The backlog is empty"
       [message]="
@@ -37,27 +37,107 @@
       }
     </app-empty-state>
   } @else {
-    <ul class="tree" aria-label="Backlog">
-      @for (epic of tree(); track epic.item.id) {
-        <li class="panel epic">
-          <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: epic, backlog: b }" />
-          @if (epic.item.description) {
-            <p class="description">{{ epic.item.description }}</p>
+    <section class="filters" aria-label="Filters">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Type</mat-label>
+        <mat-select [value]="filters().type" (selectionChange)="setFilter({ type: $event.value })">
+          <mat-option [value]="null">All types</mat-option>
+          @for (option of typeOptions; track option[0]) {
+            <mat-option [value]="option[0]">{{ option[1] }}</mat-option>
           }
-          @if (epic.children.length === 0) {
-            <p class="muted">No feature yet.</p>
-          } @else {
-            <ng-container *ngTemplateOutlet="children; context: { $implicit: epic, backlog: b }" />
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>State</mat-label>
+        <mat-select
+          [value]="filters().state"
+          (selectionChange)="setFilter({ state: $event.value })"
+        >
+          <mat-option [value]="null">All states</mat-option>
+          @for (option of stateOptions; track option[0]) {
+            <mat-option [value]="option[0]">{{ option[1] }}</mat-option>
           }
-        </li>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Priority</mat-label>
+        <mat-select
+          [value]="filters().priority"
+          (selectionChange)="setFilter({ priority: $event.value })"
+        >
+          <mat-option [value]="null">All priorities</mat-option>
+          @for (option of priorityOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (filtering()) {
+        <button mat-button type="button" (click)="clearFilters()">
+          <mat-icon>filter_alt_off</mat-icon> Clear filters
+        </button>
+        <output class="hint">Reordering is off while a filter is on.</output>
       }
-    </ul>
+    </section>
+
+    @if (moveError(); as message) {
+      <p class="banner error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>The new order was not saved: {{ message }}</span>
+      </p>
+    }
+
+    @if (tree().length === 0) {
+      <app-empty-state title="No item matches the filters" message="Change or clear the filters.">
+        <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+      </app-empty-state>
+    } @else {
+      <ul
+        class="tree"
+        aria-label="Backlog"
+        cdkDropList
+        [cdkDropListData]="tree()"
+        [cdkDropListDisabled]="filtering() || moving()"
+        (cdkDropListDropped)="drop($event)"
+      >
+        @for (epic of tree(); track epic.item.id) {
+          <li
+            class="panel epic"
+            [class.dimmed]="epic.dimmed"
+            cdkDrag
+            [cdkDragData]="epic.item"
+            [cdkDragDisabled]="!canMove(b, epic.item)"
+          >
+            <ng-container
+              *ngTemplateOutlet="
+                itemRow;
+                context: { $implicit: epic, backlog: b, index: $index, count: $count }
+              "
+            />
+            @if (epic.item.description && !epic.dimmed) {
+              <p class="description">{{ epic.item.description }}</p>
+            }
+            @if (epic.children.length === 0) {
+              <p class="muted">No feature yet.</p>
+            } @else {
+              <ng-container
+                *ngTemplateOutlet="children; context: { $implicit: epic, backlog: b }"
+              />
+            }
+          </li>
+        }
+      </ul>
+    }
   }
 }
 
-<!-- One line of the tree: type, title, priority, points or hours, state and the actions. -->
-<ng-template #itemRow let-node let-backlog="backlog">
+<!-- One line of the tree: handle, type, title, priority, points or hours, state and the actions. -->
+<ng-template #itemRow let-node let-backlog="backlog" let-index="index" let-count="count">
   <div class="row">
+    @if (canMove(backlog, node.item)) {
+      <span class="handle" cdkDragHandle aria-hidden="true" matTooltip="Drag to reorder">
+        <mat-icon>drag_indicator</mat-icon>
+      </span>
+    }
     <span class="type" [class.epic-type]="node.item.type === 'EPIC'">{{
       typeLabel(node.item.type)
     }}</span>
@@ -76,6 +156,28 @@
       >
     }
     <span class="state">{{ node.item.state }}</span>
+    @if (canMove(backlog, node.item)) {
+      <button
+        mat-icon-button
+        type="button"
+        [disabled]="index === 0 || moving()"
+        [attr.aria-label]="'Move ' + node.item.title + ' up'"
+        matTooltip="Move up"
+        (click)="move(node.item, index - 1)"
+      >
+        <mat-icon>arrow_upward</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        [disabled]="index === count - 1 || moving()"
+        [attr.aria-label]="'Move ' + node.item.title + ' down'"
+        matTooltip="Move down"
+        (click)="move(node.item, index + 1)"
+      >
+        <mat-icon>arrow_downward</mat-icon>
+      </button>
+    }
     @if (canEditType(backlog, node.item.type)) {
       <button
         mat-icon-button
@@ -104,13 +206,28 @@
   </div>
 </ng-template>
 
-<!-- The children of a node, each with its own children: one template for every level. -->
+<!-- The children of a node, each with its own children: one template and one drop list per level. -->
 <ng-template #children let-node let-backlog="backlog">
-  <ul class="children">
+  <ul
+    class="children"
+    cdkDropList
+    [cdkDropListData]="node.children"
+    [cdkDropListDisabled]="filtering() || moving()"
+    (cdkDropListDropped)="drop($event)"
+  >
     @for (child of node.children; track child.item.id) {
-      <li class="child">
+      <li
+        class="child"
+        [class.dimmed]="child.dimmed"
+        cdkDrag
+        [cdkDragData]="child.item"
+        [cdkDragDisabled]="!canMove(backlog, child.item)"
+      >
         <ng-container
-          *ngTemplateOutlet="itemRow; context: { $implicit: child, backlog: backlog }"
+          *ngTemplateOutlet="
+            itemRow;
+            context: { $implicit: child, backlog: backlog, index: $index, count: $count }
+          "
         />
         @if (child.children.length > 0) {
           <ng-container

@@ -20,6 +20,7 @@ public record WorkItemResponse(
         @Schema(example = "5", description = "User stories only") Integer storyPoints,
         @Schema(description = "User stories only") String acceptanceCriteria,
         @Schema(example = "6", description = "Tasks only") BigDecimal remainingHours,
+        @Schema(example = "0", description = "Position among the items with the same parent, from 0") int rank,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -35,6 +36,7 @@ public record WorkItemResponse(
                 item.getStoryPoints(),
                 item.getAcceptanceCriteria(),
                 item.getRemainingHours(),
+                item.getRank(),
                 item.getCreatedAt(),
                 item.getUpdatedAt());
     }
