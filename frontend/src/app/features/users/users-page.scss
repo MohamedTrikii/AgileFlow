@@ -1,0 +1,90 @@
+.panel {
+  border: 1px solid var(--af-border);
+  border-radius: 16px;
+  background: var(--af-surface);
+  padding: 1.5rem;
+}
+
+.banner.error {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--af-danger) 28%, transparent);
+  background: color-mix(in srgb, var(--af-danger) 8%, white);
+  color: var(--af-danger);
+  font-size: 0.9rem;
+}
+
+.state-box {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--af-muted);
+}
+
+.state-icon {
+  font-size: 2rem;
+  width: 2rem;
+  height: 2rem;
+  color: var(--af-primary);
+
+  &.danger {
+    color: var(--af-danger);
+  }
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.925rem;
+
+  th {
+    padding: 0.9rem 1.25rem;
+    text-align: left;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--af-muted);
+    border-bottom: 1px solid var(--af-border);
+  }
+
+  td {
+    padding: 0.95rem 1.25rem;
+    border-bottom: 1px solid var(--af-border);
+    vertical-align: middle;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--af-primary-soft);
+  color: var(--af-primary);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--af-status-active) 14%, white);
+  color: #047857;
+
+  &.inactive {
+    background: color-mix(in srgb, var(--af-danger) 12%, white);
+    color: var(--af-danger);
+  }
+}

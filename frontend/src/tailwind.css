@@ -1,0 +1,9 @@
+/*
+ * Tailwind utilities only: no preflight (CSS reset), so Angular Material keeps its own base styles.
+ * Material styles are unlayered and therefore win over these layered utilities where both apply.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@source './app';

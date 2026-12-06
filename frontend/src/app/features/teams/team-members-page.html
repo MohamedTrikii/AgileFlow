@@ -1,0 +1,181 @@
+<div class="mb-4">
+  @if (canListTeams()) {
+    <a mat-stroked-button routerLink="/teams">
+      <mat-icon>arrow_back</mat-icon>
+      Back to teams
+    </a>
+  } @else {
+    <a mat-stroked-button routerLink="/projects">
+      <mat-icon>arrow_back</mat-icon>
+      Back to projects
+    </a>
+  }
+</div>
+
+@if (loading()) {
+  <div class="panel state-box" role="status">
+    <mat-spinner diameter="32" />
+    <p>Loading team members…</p>
+  </div>
+} @else if (loadError(); as message) {
+  <div class="panel state-box" role="alert">
+    <mat-icon class="state-icon danger">error_outline</mat-icon>
+    <p>{{ message }}</p>
+    <button mat-stroked-button type="button" (click)="loadTeam()">Retry</button>
+  </div>
+} @else if (team(); as current) {
+  <section class="page-header flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1>{{ current.name }}</h1>
+      <p>Assign one Project Manager, one Product Owner, one Team Lead, and developers.</p>
+    </div>
+    <span class="status-badge" [class.incomplete]="!current.completeLeadership">
+      {{ current.completeLeadership ? 'Leadership complete' : 'Missing required roles' }}
+    </span>
+  </section>
+
+  <section class="mb-6 grid gap-4 md:grid-cols-3" aria-label="Team leadership roles">
+    @for (slot of leadershipSlots(); track slot.role) {
+      <article class="panel p-4">
+        <p class="m-0 text-xs font-semibold tracking-wider text-[var(--af-muted)] uppercase">
+          {{ slot.label }}
+        </p>
+        @if (slot.holder; as person) {
+          <p class="mt-2 mb-0 font-semibold">{{ person.fullName }}</p>
+          <p class="m-0 text-sm text-[var(--af-muted)]">{{ person.email }}</p>
+        } @else {
+          <p class="mt-2 mb-0 text-sm font-medium text-[#b45309]">Not assigned yet</p>
+        }
+      </article>
+    }
+  </section>
+
+  @if (actionError(); as message) {
+    <p class="banner error mb-4" role="alert">
+      <mat-icon>error</mat-icon>
+      <span>{{ message }}</span>
+    </p>
+  }
+
+  @if (canManageMembers()) {
+    <section class="panel mb-6" aria-labelledby="add-member-title">
+      <h2 id="add-member-title" class="mt-0 mb-4 text-lg font-semibold">Add member</h2>
+      <form
+        [formGroup]="addForm"
+        (ngSubmit)="addMember()"
+        class="grid gap-4 sm:grid-cols-3 sm:items-start"
+        novalidate
+      >
+        <mat-form-field appearance="outline">
+          <mat-label>User</mat-label>
+          <mat-select formControlName="userId" required>
+            @for (candidate of availableUsers(); track candidate.id) {
+              <mat-option [value]="candidate.id">
+                {{ candidate.fullName }} ({{ candidate.email }})
+              </mat-option>
+            }
+          </mat-select>
+          @if (addForm.controls.userId.hasError('required')) {
+            <mat-error>Select a user</mat-error>
+          } @else if (addForm.controls.userId.getError('server'); as msg) {
+            <mat-error>{{ msg }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Project role</mat-label>
+          <mat-select formControlName="projectRole" required>
+            @for (role of projectRoles; track role.value) {
+              <mat-option [value]="role.value">{{ role.label }}</mat-option>
+            }
+          </mat-select>
+          @if (addForm.controls.projectRole.getError('server'); as msg) {
+            <mat-error>{{ msg }}</mat-error>
+          }
+        </mat-form-field>
+
+        <button
+          mat-flat-button
+          type="submit"
+          class="add-btn"
+          [disabled]="submitting() || availableUsers().length === 0"
+        >
+          @if (submitting()) {
+            <mat-spinner diameter="18" />
+          }
+          <mat-icon>person_add</mat-icon>
+          Add member
+        </button>
+      </form>
+      @if (availableUsers().length === 0) {
+        <p class="mt-2 mb-0 text-sm text-[var(--af-muted)]">
+          All active users are already assigned to this team.
+        </p>
+      }
+    </section>
+  }
+
+  @if (current.members.length === 0) {
+    <div class="panel state-box">
+      <mat-icon class="state-icon">group_off</mat-icon>
+      <p>This team has no members yet.</p>
+    </div>
+  } @else {
+    <section class="panel overflow-x-auto p-0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Member</th>
+            <th scope="col">Email</th>
+            <th scope="col">System role</th>
+            <th scope="col">Project role</th>
+            @if (canManageMembers()) {
+              <th scope="col" class="text-right">Actions</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (member of current.members; track member.userId) {
+            <tr>
+              <td class="font-medium">{{ member.fullName }}</td>
+              <td class="text-[var(--af-muted)]">{{ member.email }}</td>
+              <td>
+                <span class="role-badge">{{ member.systemRole }}</span>
+              </td>
+              <td>
+                @if (canManageMembers()) {
+                  <mat-form-field appearance="outline" class="role-select">
+                    <mat-select
+                      [value]="member.projectRole"
+                      [disabled]="busyUserId() === member.userId"
+                      [attr.aria-label]="'Project role for ' + member.fullName"
+                      (selectionChange)="changeRole(member, $event.value)"
+                    >
+                      @for (role of projectRoles; track role.value) {
+                        <mat-option [value]="role.value">{{ role.label }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                } @else {
+                  <span class="role-badge">{{ roleLabel(member.projectRole) }}</span>
+                }
+              </td>
+              @if (canManageMembers()) {
+                <td class="text-right">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="busyUserId() === member.userId"
+                    (click)="removeMember(member)"
+                  >
+                    Remove
+                  </button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+}

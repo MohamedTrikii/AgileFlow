@@ -1,0 +1,100 @@
+<section class="page-header">
+  <h1>Teams</h1>
+  <p>Create agile teams and inspect their leadership and members.</p>
+</section>
+
+@if (isAdmin()) {
+  <section class="panel mb-6" aria-labelledby="create-team-title">
+    <h2 id="create-team-title" class="mt-0 mb-4 text-lg font-semibold">Create a team</h2>
+
+    @if (actionError(); as message) {
+      <p class="banner error mb-4" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </p>
+    }
+
+    <form
+      [formGroup]="form"
+      (ngSubmit)="createTeam()"
+      class="flex flex-wrap items-start gap-3"
+      novalidate
+    >
+      <mat-form-field appearance="outline" class="min-w-[260px] flex-1">
+        <mat-label>Team name</mat-label>
+        <input matInput formControlName="name" placeholder="e.g. Core Platform" required />
+        @if (form.controls.name.hasError('required')) {
+          <mat-error>Team name is required</mat-error>
+        } @else if (form.controls.name.hasError('maxlength')) {
+          <mat-error>Team name must be at most 100 characters</mat-error>
+        } @else if (form.controls.name.getError('server'); as msg) {
+          <mat-error>{{ msg }}</mat-error>
+        }
+      </mat-form-field>
+
+      <button mat-flat-button type="submit" class="create-btn" [disabled]="submitting()">
+        @if (submitting()) {
+          <mat-spinner diameter="18" />
+        }
+        <mat-icon>group_add</mat-icon>
+        Create team
+      </button>
+    </form>
+  </section>
+}
+
+@if (loading()) {
+  <div class="panel state-box" role="status">
+    <mat-spinner diameter="32" />
+    <p>Loading teams…</p>
+  </div>
+} @else if (loadError(); as message) {
+  <div class="panel state-box" role="alert">
+    <mat-icon class="state-icon danger">error_outline</mat-icon>
+    <p>{{ message }}</p>
+    <button mat-stroked-button type="button" (click)="loadTeams()">Retry</button>
+  </div>
+} @else if (teams().length === 0) {
+  <div class="panel state-box">
+    <mat-icon class="state-icon">groups</mat-icon>
+    <p>No teams have been created yet.</p>
+  </div>
+} @else {
+  <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    @for (team of teams(); track team.id) {
+      <article class="panel flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-start justify-between gap-3">
+            <h2 class="m-0 text-lg font-semibold">{{ team.name }}</h2>
+            <span class="status-badge" [class.incomplete]="!team.completeLeadership">
+              {{ team.completeLeadership ? 'Complete' : 'Incomplete' }}
+            </span>
+          </div>
+          <p class="mt-1 mb-4 text-sm text-[var(--af-muted)]">
+            {{ team.memberCount }} {{ team.memberCount === 1 ? 'member' : 'members' }}
+          </p>
+
+          <dl class="role-list">
+            <div>
+              <dt>Project Manager</dt>
+              <dd>{{ team.projectManagerName ?? 'Unassigned' }}</dd>
+            </div>
+            <div>
+              <dt>Product Owner</dt>
+              <dd>{{ team.productOwnerName ?? 'Unassigned' }}</dd>
+            </div>
+            <div>
+              <dt>Team Lead</dt>
+              <dd>{{ team.teamLeadName ?? 'Unassigned' }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <a mat-stroked-button [routerLink]="['/teams', team.id]">
+          <mat-icon>manage_accounts</mat-icon>
+          Manage members
+        </a>
+      </article>
+    }
+  </section>
+}

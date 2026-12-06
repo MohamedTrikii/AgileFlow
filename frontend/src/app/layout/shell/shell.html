@@ -1,0 +1,104 @@
+<mat-sidenav-container class="shell" autosize>
+  <mat-sidenav
+    class="sidebar"
+    [class.compact]="compact()"
+    [mode]="isMobile() ? 'over' : 'side'"
+    [opened]="sidebarOpened()"
+    (closedStart)="closeDrawer()"
+  >
+    <a class="brand" routerLink="/" (click)="closeDrawer()">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28">
+          <rect width="32" height="32" rx="9" fill="currentColor" opacity=".16" />
+          <path
+            d="M8 21.5 14 10l4.2 8 2.3-3.7L24 21.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+      @if (!compact()) {
+        <span class="brand-name">Agile<strong>Flow</strong></span>
+      }
+    </a>
+
+    <nav class="nav" aria-label="Main navigation">
+      @for (item of navItems(); track item.route) {
+        @if (item.enabled) {
+          <a
+            class="nav-item"
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            [matTooltip]="compact() ? item.label : ''"
+            matTooltipPosition="right"
+            (click)="closeDrawer()"
+          >
+            <mat-icon>{{ item.icon }}</mat-icon>
+            @if (!compact()) {
+              <span class="nav-label">{{ item.label }}</span>
+            }
+          </a>
+        } @else {
+          <span
+            class="nav-item disabled"
+            aria-disabled="true"
+            [matTooltip]="compact() ? item.label + ' — coming soon' : 'Coming soon'"
+            matTooltipPosition="right"
+          >
+            <mat-icon>{{ item.icon }}</mat-icon>
+            @if (!compact()) {
+              <span class="nav-label">{{ item.label }}</span>
+              <span class="soon">Soon</span>
+            }
+          </span>
+        }
+      }
+    </nav>
+
+    @if (!compact()) {
+      <p class="sidebar-footer">Sprint 1 · Increment 1</p>
+    }
+  </mat-sidenav>
+
+  <mat-sidenav-content class="content">
+    <header class="topbar">
+      <button
+        mat-icon-button
+        type="button"
+        (click)="toggleSidebar()"
+        [attr.aria-label]="isMobile() ? 'Open navigation' : 'Collapse navigation'"
+      >
+        <mat-icon>{{ isMobile() || compact() ? 'menu' : 'menu_open' }}</mat-icon>
+      </button>
+      @if (isMobile()) {
+        <span class="topbar-brand">Agile<strong>Flow</strong></span>
+      }
+      <span class="spacer"></span>
+      @if (user(); as u) {
+        <div class="user" [title]="u.email">
+          <span class="avatar" aria-hidden="true">{{ initials(u.fullName) }}</span>
+          <span class="user-name">{{ u.fullName }}</span>
+        </div>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Log out"
+          matTooltip="Log out"
+          (click)="logout()"
+        >
+          <mat-icon>logout</mat-icon>
+        </button>
+      } @else {
+        <a mat-stroked-button routerLink="/login"><mat-icon>login</mat-icon> Sign in</a>
+      }
+    </header>
+
+    <main class="page">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
