@@ -91,3 +91,23 @@ body {
     'GRAD' 0,
     'opsz' 24;
 }
+
+/* Shared building blocks: one definition for every page (backlog and later screens). */
+.panel {
+  border: 1px solid var(--af-border);
+  border-radius: 16px;
+  background: var(--af-surface);
+  padding: 1.5rem;
+}
+
+.banner.error {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--af-danger) 28%, transparent);
+  background: color-mix(in srgb, var(--af-danger) 8%, white);
+  color: var(--af-danger);
+  font-size: 0.9rem;
+}

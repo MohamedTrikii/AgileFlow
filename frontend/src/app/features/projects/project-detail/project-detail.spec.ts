@@ -46,13 +46,16 @@ describe('ProjectDetail', () => {
     const el = render(project(true));
 
     expect(el.textContent).toContain('Core');
-    expect(el.querySelector('.hero-actions')).not.toBeNull();
+    expect(el.querySelector('[data-action="edit"]')).not.toBeNull();
+    expect(el.querySelector('[data-action="delete"]')).not.toBeNull();
   });
 
   it('hides the edit and delete actions from a team member who does not manage it', () => {
     const el = render(project(false));
 
     expect(el.textContent).toContain('AgileFlow');
-    expect(el.querySelector('.hero-actions')).toBeNull();
+    expect(el.querySelector('[data-action="edit"]')).toBeNull();
+    expect(el.querySelector('[data-action="delete"]')).toBeNull();
+    expect(el.textContent).toContain('Backlog');
   });
 });
