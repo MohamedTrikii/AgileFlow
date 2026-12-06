@@ -96,7 +96,7 @@
         aria-label="Backlog"
         cdkDropList
         [cdkDropListData]="tree()"
-        [cdkDropListDisabled]="filtering()"
+        [cdkDropListDisabled]="filtering() || moving()"
         (cdkDropListDropped)="drop($event)"
       >
         @for (epic of tree(); track epic.item.id) {
@@ -160,7 +160,7 @@
       <button
         mat-icon-button
         type="button"
-        [disabled]="index === 0"
+        [disabled]="index === 0 || moving()"
         [attr.aria-label]="'Move ' + node.item.title + ' up'"
         matTooltip="Move up"
         (click)="move(node.item, index - 1)"
@@ -170,7 +170,7 @@
       <button
         mat-icon-button
         type="button"
-        [disabled]="index === count - 1"
+        [disabled]="index === count - 1 || moving()"
         [attr.aria-label]="'Move ' + node.item.title + ' down'"
         matTooltip="Move down"
         (click)="move(node.item, index + 1)"
@@ -212,7 +212,7 @@
     class="children"
     cdkDropList
     [cdkDropListData]="node.children"
-    [cdkDropListDisabled]="filtering()"
+    [cdkDropListDisabled]="filtering() || moving()"
     (cdkDropListDropped)="drop($event)"
   >
     @for (child of node.children; track child.item.id) {

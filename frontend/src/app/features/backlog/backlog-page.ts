@@ -17,7 +17,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, finalize } from 'rxjs';
 import { errorMessage } from '../../core/api/api-error';
 import { EmptyState, ErrorState } from '../../shared/states';
 import {
@@ -81,6 +81,8 @@ export class BacklogPage implements OnInit {
   protected readonly error = signal<string | null>(null);
   /** A move the server refused; the tree is back in the server's order. */
   protected readonly moveError = signal<string | null>(null);
+  /** A move is waiting for the server: the next one waits (US-11). */
+  protected readonly moving = signal(false);
 
   protected readonly filters = signal<BacklogFilter>(NO_FILTER);
   protected readonly filtering = computed(() => isFiltering(this.filters()));
@@ -153,25 +155,39 @@ export class BacklogPage implements OnInit {
   }
 
   /**
-   * Shows the new order at once, then puts the server's answer in place; if the server refuses, the tree goes
-   * back to the order it had.
+   * Shows the new order at once, then puts the server's answer in place. One move at a time, so answers
+   * never arrive out of order. If the server refuses, the tree goes back to the order it had, then to the
+   * server's current order (someone else may have moved items meanwhile).
    */
   protected move(item: WorkItem, target: number): void {
     const before = this.backlog();
-    if (!before) {
+    if (!before || this.moving()) {
       return;
     }
+    this.moving.set(true);
     this.moveError.set(null);
     this.backlog.set({ ...before, items: moveInGroup(before.items, item, target) });
-    this.service.move(this.projectId(), item.id, target).subscribe({
-      next: (group) =>
-        this.backlog.update((current) =>
-          current ? { ...current, items: mergeGroup(current.items, group) } : current,
-        ),
-      error: (err: unknown) => {
-        this.backlog.set(before);
-        this.moveError.set(errorMessage(err));
-      },
+    this.service
+      .move(this.projectId(), item.id, target)
+      .pipe(finalize(() => this.moving.set(false)))
+      .subscribe({
+        next: (group) =>
+          this.backlog.update((current) =>
+            current ? { ...current, items: mergeGroup(current.items, group) } : current,
+          ),
+        error: (err: unknown) => {
+          this.backlog.set(before);
+          this.moveError.set(errorMessage(err));
+          this.refresh();
+        },
+      });
+  }
+
+  /** Reloads the backlog without the loading state; on failure the restored order stays. */
+  private refresh(): void {
+    this.service.backlog(this.projectId()).subscribe({
+      next: (backlog) => this.backlog.set(backlog),
+      error: () => undefined,
     });
   }
 
