@@ -187,7 +187,7 @@ class ProjectApiIntegrationTest {
         call(HttpMethod.PUT, PROJECTS + "/" + other, active, admin);
 
         assertThat(call(HttpMethod.GET, PROJECTS + "?status=ACTIVE", null, admin).getBody()).hasSize(1);
-        assertThat(call(HttpMethod.GET, PROJECTS + "?search=ag", null, admin).getBody()).hasSize(1);
+        assertThat(call(HttpMethod.GET, PROJECTS + "?search=web", null, admin).getBody()).hasSize(1);
         assertThat(call(HttpMethod.GET, PROJECTS + "?search=_", null, admin).getBody()).isEmpty();
 
         JsonNode stats = call(HttpMethod.GET, PROJECTS + "/stats", null, admin).getBody();
