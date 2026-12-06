@@ -1,0 +1,50 @@
+<section class="page-header">
+  <h1>Dashboard</h1>
+  <p>Your projects at a glance.</p>
+</section>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the dashboard" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="tiles" aria-busy="true" aria-label="Loading figures">
+    @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+      <div class="tile skeleton">
+        <span class="sk sk-num"></span><span class="sk sk-label"></span>
+      </div>
+    }
+  </div>
+} @else if (stats(); as s) {
+  @if (s.total === 0) {
+    <app-empty-state
+      title="No project yet"
+      message="Create a project to start planning its backlog, releases and sprints."
+    >
+      <a mat-flat-button routerLink="/projects/new"
+        ><mat-icon>add</mat-icon> Create your first project</a
+      >
+    </app-empty-state>
+  } @else {
+    <div class="tiles">
+      <a class="tile total" routerLink="/projects">
+        <span class="label">Projects</span>
+        <span class="value">{{ s.total }}</span>
+        <span class="hint">View all <mat-icon>arrow_forward</mat-icon></span>
+      </a>
+      @for (st of statuses; track st.value) {
+        <div class="tile" [attr.data-status]="st.value">
+          <span class="label"
+            ><mat-icon>{{ st.icon }}</mat-icon> {{ st.label }}</span
+          >
+          <span class="value">{{ s.byStatus[st.value] }}</span>
+          <span
+            class="bar"
+            role="img"
+            [attr.aria-label]="share(s.byStatus[st.value], s.total) + '% of projects'"
+          >
+            <span [style.width.%]="share(s.byStatus[st.value], s.total)"></span>
+          </span>
+        </div>
+      }
+    </div>
+  }
+}

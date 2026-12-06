@@ -126,6 +126,18 @@ public class TeamService {
         log.info("Member removed from team {}: userId={}", teamId, userId);
     }
 
+    /** The team, for other features that attach data to a team (projects); 404 when it does not exist. */
+    @Transactional(readOnly = true)
+    public Team requireTeam(Long teamId) {
+        return findTeamOrThrow(teamId);
+    }
+
+    /** Ids of the teams the user is a member of, whatever their project role. */
+    @Transactional(readOnly = true)
+    public List<Long> teamIdsOf(Long userId) {
+        return teams.findTeamIdsByMemberUserId(userId);
+    }
+
     private Team findTeamOrThrow(Long teamId) {
         return teams.findWithMembersById(teamId)
                 .orElseThrow(() -> new NotFoundException("Team " + teamId + " not found"));

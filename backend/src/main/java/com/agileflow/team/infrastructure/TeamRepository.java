@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface TeamRepository extends JpaRepository<Team, Long> {
 
@@ -15,4 +17,7 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
 
     @EntityGraph(attributePaths = {"members", "members.user"})
     Optional<Team> findWithMembersById(Long id);
+
+    @Query("select m.team.id from TeamMember m where m.user.id = :userId")
+    List<Long> findTeamIdsByMemberUserId(@Param("userId") Long userId);
 }

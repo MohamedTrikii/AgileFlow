@@ -1,0 +1,101 @@
+<section class="page-header header-row">
+  <div>
+    <h1>Projects</h1>
+    <p>The projects of your teams.</p>
+  </div>
+  <a mat-flat-button routerLink="/projects/new"><mat-icon>add</mat-icon> New project</a>
+</section>
+
+<section class="toolbar">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+    <mat-icon matPrefix>search</mat-icon>
+    <mat-label>Search by name or key</mat-label>
+    <input matInput [formControl]="search" autocomplete="off" />
+    @if (search.value) {
+      <button
+        matSuffix
+        mat-icon-button
+        type="button"
+        aria-label="Clear search"
+        (click)="search.setValue('')"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <mat-chip-listbox
+    aria-label="Filter by status"
+    [hideSingleSelectionIndicator]="true"
+    [value]="status() ?? allStatuses"
+    (change)="onStatusChange($event.value)"
+  >
+    <mat-chip-option [value]="allStatuses">All</mat-chip-option>
+    @for (s of statuses; track s.value) {
+      <mat-chip-option [value]="s.value">{{ s.label }}</mat-chip-option>
+    }
+  </mat-chip-listbox>
+</section>
+
+<div class="progress">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+</div>
+
+@if (error(); as message) {
+  <app-error-state [message]="message" (retry)="retry()" />
+} @else if (loading() && projects().length === 0) {
+  <div class="grid" aria-busy="true" aria-label="Loading projects">
+    @for (i of [1, 2, 3]; track i) {
+      <div class="card skeleton">
+        <span class="sk sk-title"></span>
+        <span class="sk sk-line"></span>
+        <span class="sk sk-line short"></span>
+      </div>
+    }
+  </div>
+} @else if (projects().length === 0) {
+  @if (isFiltered()) {
+    <app-empty-state title="No matching project" message="Try another search or status filter.">
+      <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+    </app-empty-state>
+  } @else {
+    <app-empty-state
+      title="No project yet"
+      message="Projects hold your backlog, releases and sprints. Start with the first one."
+    >
+      <a mat-flat-button routerLink="/projects/new"
+        ><mat-icon>add</mat-icon> Create your first project</a
+      >
+    </app-empty-state>
+  }
+} @else {
+  <div class="grid">
+    @for (p of projects(); track p.id) {
+      <a class="card" [routerLink]="['/projects', p.id]">
+        <div class="card-top">
+          <span class="key">{{ p.key }}</span>
+          <app-status-chip [status]="p.status" />
+        </div>
+        <h2 class="name">{{ p.name }}</h2>
+        <p class="description">{{ p.description || 'No description' }}</p>
+        <div class="meta">
+          <mat-icon>groups</mat-icon>
+          <span>{{ p.teamName }}</span>
+        </div>
+        <div class="meta">
+          <mat-icon>calendar_today</mat-icon>
+          @if (p.startDate || p.endDate) {
+            <span
+              >{{ (p.startDate | date: 'mediumDate') ?? '—' }} →
+              {{ (p.endDate | date: 'mediumDate') ?? '—' }}</span
+            >
+          } @else {
+            <span>No dates</span>
+          }
+        </div>
+      </a>
+    }
+  </div>
+}
