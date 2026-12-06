@@ -1,0 +1,53 @@
+<a class="back" [routerLink]="['/projects', id()]">
+  <mat-icon>arrow_back</mat-icon> Back to the project
+</a>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the planning" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading" role="status" aria-label="Loading the planning">
+    <mat-spinner diameter="36" />
+  </div>
+} @else if (planning(); as p) {
+  <section class="page-header header-row">
+    <div>
+      <h1>Planning · {{ p.projectKey }}</h1>
+      <p>{{ p.projectName }} — releases by start date.</p>
+    </div>
+    @if (p.canManage) {
+      <button mat-flat-button type="button" data-action="new-release" (click)="createRelease()">
+        <mat-icon>add</mat-icon> New release
+      </button>
+    }
+  </section>
+
+  @if (p.releases.length === 0) {
+    <app-empty-state
+      title="No release yet"
+      [message]="
+        p.canManage
+          ? 'A release groups the sprints that deliver a version of the product.'
+          : 'The team lead has not planned any release yet.'
+      "
+    >
+      @if (p.canManage) {
+        <button mat-flat-button type="button" (click)="createRelease()">
+          <mat-icon>add</mat-icon> Create the first release
+        </button>
+      }
+    </app-empty-state>
+  } @else {
+    <ol class="releases">
+      @for (r of p.releases; track r.id) {
+        <li class="panel release">
+          <mat-icon aria-hidden="true">flag</mat-icon>
+          <div class="release-main">
+            <h2>{{ r.name }}</h2>
+            <p>{{ r.startDate | date: 'mediumDate' }} → {{ r.endDate | date: 'mediumDate' }}</p>
+          </div>
+          <span class="weeks">{{ weeksLabel(r.weeks) }}</span>
+        </li>
+      }
+    </ol>
+  }
+}
