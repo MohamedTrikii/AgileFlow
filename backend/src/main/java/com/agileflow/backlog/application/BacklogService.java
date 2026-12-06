@@ -6,6 +6,7 @@ import com.agileflow.backlog.api.UpdateWorkItemRequest;
 import com.agileflow.backlog.api.WorkItemResponse;
 import com.agileflow.backlog.domain.BacklogRanking;
 import com.agileflow.backlog.domain.WorkItem;
+import com.agileflow.backlog.domain.WorkItemState;
 import com.agileflow.backlog.domain.WorkItemType;
 import com.agileflow.backlog.infrastructure.WorkItemRepository;
 import com.agileflow.common.error.ForbiddenException;
@@ -14,6 +15,7 @@ import com.agileflow.common.security.AuthenticatedUser;
 import com.agileflow.project.application.ProjectService;
 import com.agileflow.project.domain.Project;
 import java.util.List;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -99,6 +101,34 @@ public class BacklogService {
         workItems.flush();
         log.info("Work item moved: id={} rank={} projectId={} by userId={}", id, rank, projectId, actor.userId());
         return group.stream().map(WorkItemResponse::from).toList();
+    }
+
+    /** New → Ready for a user story that meets the Definition of Ready (US-13); the product owner decides. */
+    @Transactional
+    public WorkItemResponse markReady(Long projectId, Long id, AuthenticatedUser actor) {
+        return changeState(projectId, id, actor, WorkItem::markReady);
+    }
+
+    /** Ready → New: the story needs more work before it can be planned (US-13); the product owner decides. */
+    @Transactional
+    public WorkItemResponse backToNew(Long projectId, Long id, AuthenticatedUser actor) {
+        return changeState(projectId, id, actor, WorkItem::backToNew);
+    }
+
+    private WorkItemResponse changeState(
+            Long projectId, Long id, AuthenticatedUser actor, Consumer<WorkItem> transition) {
+        Project project = projectService.requireVisibleProject(projectId, actor);
+        WorkItem item = findInProject(projectId, id);
+        if (!isProductOwnerOrAdmin(project, actor)) {
+            throw new ForbiddenException(
+                    "Only an administrator or the product owner of this project's team decides when a story is Ready");
+        }
+        WorkItemState from = item.getState();
+        transition.accept(item);
+        WorkItem saved = workItems.saveAndFlush(item);
+        log.info("Work item state: id={} {} -> {} projectId={} by userId={}",
+                id, from, saved.getState(), projectId, actor.userId());
+        return WorkItemResponse.from(saved);
     }
 
     /** The group of items under {@code parentId} (the project's epics when null), locked for this transaction. */

@@ -36,7 +36,7 @@ function backlog(canEdit: boolean, items: WorkItem[], canEditTasks = canEdit): B
 }
 
 describe('BacklogPage', () => {
-  const service = { backlog: vi.fn(), move: vi.fn() };
+  const service = { backlog: vi.fn(), move: vi.fn(), markReady: vi.fn(), backToNew: vi.fn() };
   const dialog = { open: vi.fn() };
 
   beforeEach(async () => {
@@ -274,6 +274,92 @@ describe('BacklogPage', () => {
       fixture.detectChanges();
 
       expect(el.textContent).toContain('No item matches the filters');
+    });
+  });
+
+  describe('Ready (US-13)', () => {
+    const userStory: WorkItem = {
+      ...epic,
+      id: 3,
+      type: 'USER_STORY',
+      parentId: 2,
+      title: 'Plan a sprint',
+      storyPoints: 5,
+      acceptanceCriteria: 'Given…',
+    };
+    const badge = (el: HTMLElement) =>
+      el.querySelector('.children .children .state')?.textContent?.trim();
+
+    it('lets the product owner mark a story Ready, then shows the new badge', () => {
+      service.backlog.mockReturnValue(of(backlog(true, [epic, feature, userStory])));
+      service.markReady.mockReturnValue(of({ ...userStory, state: 'READY' }));
+      const { fixture, el } = render();
+      expect(badge(el)).toBe('New');
+
+      (el.querySelector('[aria-label="Mark Ready Plan a sprint"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(service.markReady).toHaveBeenCalledWith(7, 3);
+      expect(badge(el)).toBe('Ready');
+      expect(el.querySelector('[aria-label="Send back to New Plan a sprint"]')).not.toBeNull();
+    });
+
+    it('sends a Ready story back to New', () => {
+      service.backlog.mockReturnValue(
+        of(backlog(true, [epic, feature, { ...userStory, state: 'READY' }])),
+      );
+      service.backToNew.mockReturnValue(of(userStory));
+      const { fixture, el } = render();
+
+      (
+        el.querySelector('[aria-label="Send back to New Plan a sprint"]') as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(service.backToNew).toHaveBeenCalledWith(7, 3);
+      expect(badge(el)).toBe('New');
+    });
+
+    it('lists every gap of the Definition of Ready when the server refuses', () => {
+      service.backlog.mockReturnValue(of(backlog(true, [epic, feature, userStory])));
+      service.markReady.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                status: 409,
+                message: 'The story does not meet the Definition of Ready',
+                fieldErrors: [
+                  { field: 'storyPoints', message: 'Estimate the story in story points' },
+                  { field: 'acceptanceCriteria', message: 'Write the acceptance criteria' },
+                ],
+              },
+            }),
+        ),
+      );
+      const { fixture, el } = render();
+
+      (el.querySelector('[aria-label="Mark Ready Plan a sprint"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const alert = el.querySelector('[role="alert"]');
+      expect(alert?.textContent).toContain(
+        'Not marked Ready: The story does not meet the Definition of Ready',
+      );
+      expect(Array.from(alert?.querySelectorAll('li') ?? []).map((li) => li.textContent)).toEqual([
+        'Estimate the story in story points',
+        'Write the acceptance criteria',
+      ]);
+      expect(badge(el)).toBe('New');
+    });
+
+    it('offers no Ready button to a developer or on another type', () => {
+      service.backlog.mockReturnValue(of(backlog(false, [epic, feature, userStory], true)));
+      const { el } = render();
+
+      expect(el.querySelector('[aria-label^="Mark Ready"]')).toBeNull();
+      expect(badge(el)).toBe('New');
     });
   });
 });

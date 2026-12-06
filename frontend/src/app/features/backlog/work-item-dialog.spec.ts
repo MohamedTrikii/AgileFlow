@@ -226,4 +226,46 @@ describe('WorkItemDialog', () => {
       expect(el.querySelector('[formControlName="remainingHours"]')).toBeNull();
     });
   });
+
+  describe('Ready story (US-13)', () => {
+    const readyStory = {
+      ...epic,
+      id: 3,
+      type: 'USER_STORY' as const,
+      parentId: 2,
+      title: 'Plan a sprint',
+      state: 'READY' as const,
+      storyPoints: 5,
+      acceptanceCriteria: 'Given a ready item',
+    };
+
+    it('keeps the Definition of Ready: no 13, no "not estimated", criteria required', async () => {
+      const { fixture, el, type, submit } = await setup({
+        mode: 'edit',
+        projectId: 7,
+        item: readyStory,
+      });
+      const component = fixture.componentInstance as unknown as { storyPoints: number[] };
+
+      expect(component.storyPoints).toEqual([1, 2, 3, 5, 8]);
+      expect(el.textContent).toContain('The story is Ready: it keeps 8 points or less.');
+      type('acceptanceCriteria', '   ');
+      submit();
+
+      expect(service.update).not.toHaveBeenCalled();
+      expect(el.textContent).toContain('A Ready story keeps its acceptance criteria');
+    });
+
+    it('still offers every value on a New story', async () => {
+      const { fixture } = await setup({
+        mode: 'edit',
+        projectId: 7,
+        item: { ...readyStory, state: 'NEW' },
+      });
+
+      expect(
+        (fixture.componentInstance as unknown as { storyPoints: number[] }).storyPoints,
+      ).toEqual([1, 2, 3, 5, 8, 13]);
+    });
+  });
 });

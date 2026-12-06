@@ -3,6 +3,8 @@ package com.agileflow.backlog;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.agileflow.TestcontainersConfiguration;
+import com.agileflow.backlog.domain.WorkItem;
+import com.agileflow.backlog.domain.WorkItemState;
 import com.agileflow.backlog.infrastructure.WorkItemRepository;
 import com.agileflow.identity.domain.AppUser;
 import com.agileflow.identity.domain.SystemRole;
@@ -521,6 +523,106 @@ class BacklogApiIntegrationTest {
                 .getBody().get("id").asLong();
 
         assertThat(move(otherEpic, 0, po).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    // --- US-13: Ready and back to New ---
+
+    private ResponseEntity<JsonNode> transition(long id, String action, AppUser actor) {
+        return call(HttpMethod.POST, items(project) + "/" + id + "/" + action, null, actor);
+    }
+
+    private static List<String> fieldsOf(ResponseEntity<JsonNode> response) {
+        List<String> fields = new ArrayList<>();
+        response.getBody().get("fieldErrors").forEach(error -> fields.add(error.get("field").asText()));
+        return fields;
+    }
+
+    @Test
+    void theProductOwnerMarksAStoryReadyAndSendsItBack() {
+        long storyId = create(story(createFeature(project), 5, "Given a ready item"));
+
+        ResponseEntity<JsonNode> ready = transition(storyId, "ready", po);
+        assertThat(ready.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(ready.getBody().get("state").asText()).isEqualTo("READY");
+
+        ResponseEntity<JsonNode> back = transition(storyId, "back-to-new", po);
+        assertThat(back.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(back.getBody().get("state").asText()).isEqualTo("NEW");
+    }
+
+    @Test
+    void aStoryOutsideTheDefinitionOfReadyGetsA409NamingEveryGap() {
+        long featureId = createFeature(project);
+        long bare = create(story(featureId, null, null));
+        long big = create(story(featureId, 13, "Given…"));
+
+        ResponseEntity<JsonNode> refused = transition(bare, "ready", po);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(fieldsOf(refused)).containsExactly("storyPoints", "acceptanceCriteria");
+
+        ResponseEntity<JsonNode> tooBig = transition(big, "ready", po);
+        assertThat(tooBig.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(fieldsOf(tooBig)).containsExactly("storyPoints");
+    }
+
+    @Test
+    void aTransitionFromTheWrongStateOrOnAnotherTypeIsA409OnState() {
+        long featureId = createFeature(project);
+        long storyId = create(story(featureId, 3, "Given…"));
+        long taskId = create(task(storyId, 2));
+
+        assertThat(fieldsOf(transition(storyId, "back-to-new", po))).containsExactly("state");
+        transition(storyId, "ready", po);
+        ResponseEntity<JsonNode> twice = transition(storyId, "ready", po);
+        assertThat(twice.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(fieldsOf(twice)).containsExactly("state");
+        for (long other : new long[] {featureId, taskId}) {
+            ResponseEntity<JsonNode> refused = transition(other, "ready", po);
+            assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(fieldsOf(refused)).containsExactly("state");
+        }
+    }
+
+    @Test
+    void aReadyStoryCannotBeEditedOutOfTheDefinitionOfReady() {
+        long storyId = create(story(createFeature(project), 5, "Given a ready item"));
+        transition(storyId, "ready", po);
+        Map<String, Object> changes = new HashMap<>(Map.of("title", "Plan a sprint", "priority", "MUST"));
+        changes.put("storyPoints", 13);
+        changes.put("acceptanceCriteria", "Given a ready item");
+
+        ResponseEntity<JsonNode> refused = call(HttpMethod.PUT, items(project) + "/" + storyId, changes, po);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(fieldsOf(refused)).containsExactly("storyPoints");
+        WorkItem unchanged = workItems.findById(storyId).orElseThrow();
+        assertThat(unchanged.getStoryPoints()).isEqualTo(5);
+        assertThat(unchanged.getState()).isEqualTo(WorkItemState.READY);
+    }
+
+    @Test
+    void onlyTheProductOwnerDecidesWhenAStoryIsReady() {
+        long featureId = createFeature(project);
+        long newStory = create(story(featureId, 5, "Given…"));
+        long readyStory = create(story(featureId, 3, "Given…"));
+        transition(readyStory, "ready", po);
+
+        for (AppUser intruder : List.of(dev, outsider)) {
+            assertThat(transition(newStory, "ready", intruder).getStatusCode())
+                    .as("%s marks Ready", intruder.getEmail()).isEqualTo(HttpStatus.FORBIDDEN);
+            assertThat(transition(readyStory, "back-to-new", intruder).getStatusCode())
+                    .as("%s sends back", intruder.getEmail()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(workItems.findById(newStory).orElseThrow().getState()).isEqualTo(WorkItemState.NEW);
+        assertThat(workItems.findById(readyStory).orElseThrow().getState()).isEqualTo(WorkItemState.READY);
+    }
+
+    @Test
+    void anItemOfAnotherProjectCannotBeMarkedReadyThroughThisOne() {
+        long otherEpic = call(HttpMethod.POST, items(otherProject), item("EPIC", null, "Elsewhere"), po)
+                .getBody().get("id").asLong();
+
+        assertThat(transition(otherEpic, "ready", po).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     private void assertParentRefused(Map<String, Object> body) {
