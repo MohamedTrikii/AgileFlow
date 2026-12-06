@@ -26,7 +26,7 @@
     </a>
 
     <nav class="nav" aria-label="Main navigation">
-      @for (item of navItems; track item.route) {
+      @for (item of navItems(); track item.route) {
         @if (item.enabled) {
           <a
             class="nav-item"

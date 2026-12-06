@@ -17,6 +17,7 @@ import com.agileflow.team.domain.ProjectRole;
 import com.agileflow.team.domain.Team;
 import com.agileflow.team.domain.TeamMember;
 import com.agileflow.team.infrastructure.TeamRepository;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -136,6 +137,14 @@ public class TeamService {
     @Transactional(readOnly = true)
     public List<Long> teamIdsOf(Long userId) {
         return teams.findTeamIdsByMemberUserId(userId);
+    }
+
+    /** The distinct roles the user holds in any team, sorted by name; empty when in no team (US-06). */
+    @Transactional(readOnly = true)
+    public List<ProjectRole> projectRolesOf(Long userId) {
+        return teams.findProjectRolesByMemberUserId(userId).stream()
+                .sorted(Comparator.comparing(ProjectRole::name))
+                .toList();
     }
 
     private Team findTeamOrThrow(Long teamId) {

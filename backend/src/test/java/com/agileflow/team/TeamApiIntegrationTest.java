@@ -7,6 +7,8 @@ import com.agileflow.identity.domain.AppUser;
 import com.agileflow.identity.domain.SystemRole;
 import com.agileflow.identity.infrastructure.JwtTokenIssuer;
 import com.agileflow.identity.infrastructure.UserRepository;
+import com.agileflow.team.domain.ProjectRole;
+import com.agileflow.team.domain.Team;
 import com.agileflow.team.infrastructure.TeamRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
@@ -23,7 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-/** End-to-end tests for US-03 and US-04 against PostgreSQL + Flyway V4. */
+/** End-to-end tests for US-03, US-04 and the project roles of US-06 against PostgreSQL + Flyway. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TeamApiIntegrationTest {
@@ -175,5 +177,40 @@ class TeamApiIntegrationTest {
 
         ResponseEntity<JsonNode> detail = exchange("/api/teams/" + teamId, HttpMethod.GET, null, pm);
         assertThat(detail.getBody().get("completeLeadership").asBoolean()).isTrue();
+    }
+
+    // --- US-06: the signed-in user's project roles, for the menu ---
+
+    @Test
+    void myProjectRolesAreTheDistinctRolesOfAllMyTeamsSorted() {
+        Team core = new Team("Core");
+        core.addMember(pm, ProjectRole.PROJECT_MANAGER);
+        core.addMember(dev, ProjectRole.DEVELOPER);
+        teams.saveAndFlush(core);
+        Team web = new Team("Web");
+        web.addMember(dev, ProjectRole.PROJECT_MANAGER);
+        teams.saveAndFlush(web);
+
+        ResponseEntity<JsonNode> mine = exchange("/api/me/project-roles", HttpMethod.GET, null, dev);
+
+        assertThat(mine.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(mine.getBody().get("projectRoles")).extracting(JsonNode::asText)
+                .containsExactly("DEVELOPER", "PROJECT_MANAGER");
+        assertThat(exchange("/api/me/project-roles", HttpMethod.GET, null, pm).getBody().get("projectRoles"))
+                .extracting(JsonNode::asText).containsExactly("PROJECT_MANAGER");
+    }
+
+    @Test
+    void someoneInNoTeamHasNoProjectRole() {
+        ResponseEntity<JsonNode> mine = exchange("/api/me/project-roles", HttpMethod.GET, null, admin);
+
+        assertThat(mine.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(mine.getBody().get("projectRoles")).isEmpty();
+    }
+
+    @Test
+    void myProjectRolesNeedASignedInUser() {
+        assertThat(exchange("/api/me/project-roles", HttpMethod.GET, null, null).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 }
