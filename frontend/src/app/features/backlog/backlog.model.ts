@@ -81,6 +81,8 @@ export const DESCRIPTION_MAX = 4000;
 export const ACCEPTANCE_CRITERIA_MAX = 4000;
 /** Fibonacci scale; above 8 the team splits the story (Definition of Ready). */
 export const STORY_POINTS: readonly number[] = [1, 2, 3, 5, 8, 13];
+/** Definition of Ready (US-13): a story is planned with 8 points or less. */
+export const MAX_READY_POINTS = 8;
 /** A task's remaining work: 0 to 999.5 hours, in half-hour steps (US-09). */
 export const REMAINING_HOURS_MAX = 999.5;
 export const REMAINING_HOURS_STEP = 0.5;

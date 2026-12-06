@@ -56,13 +56,21 @@
       <mat-form-field appearance="outline">
         <mat-label>Story points</mat-label>
         <mat-select formControlName="storyPoints">
-          <mat-option [value]="null">Not estimated yet</mat-option>
+          @if (!keepsReady) {
+            <mat-option [value]="null">Not estimated yet</mat-option>
+          }
           @for (points of storyPoints; track points) {
             <mat-option [value]="points">{{ points }}</mat-option>
           }
         </mat-select>
-        <mat-hint>Above 8, split the story.</mat-hint>
-        @if (form.controls.storyPoints.getError('server'); as msg) {
+        <mat-hint>{{
+          keepsReady
+            ? 'The story is Ready: it keeps ' + maxReadyPoints + ' points or less.'
+            : 'Above 8, split the story.'
+        }}</mat-hint>
+        @if (form.controls.storyPoints.hasError('required')) {
+          <mat-error>A Ready story keeps its estimate</mat-error>
+        } @else if (form.controls.storyPoints.getError('server'); as msg) {
           <mat-error>{{ msg }}</mat-error>
         }
       </mat-form-field>
@@ -79,7 +87,9 @@
         <mat-hint align="end"
           >{{ form.controls.acceptanceCriteria.value.length }} / {{ limits.criteriaMax }}</mat-hint
         >
-        @if (form.controls.acceptanceCriteria.getError('server'); as msg) {
+        @if (form.controls.acceptanceCriteria.hasError('required')) {
+          <mat-error>A Ready story keeps its acceptance criteria</mat-error>
+        } @else if (form.controls.acceptanceCriteria.getError('server'); as msg) {
           <mat-error>{{ msg }}</mat-error>
         }
       </mat-form-field>
