@@ -1,6 +1,7 @@
 export type WorkItemType = 'EPIC' | 'FEATURE' | 'USER_STORY' | 'TASK';
 export type Priority = 'MUST' | 'SHOULD' | 'COULD' | 'WONT';
-export type WorkItemState = 'NEW';
+/** Life cycle of an item (spec US-13): epics and features stay NEW, a task is never READY. */
+export type WorkItemState = 'NEW' | 'READY' | 'TO_DO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE';
 
 export interface WorkItem {
   readonly id: number;
@@ -121,7 +122,14 @@ export function buildTree(items: readonly WorkItem[]): WorkItemNode[] {
   return (childrenOf.get(null) ?? []).map(toNode);
 }
 
-export const STATE_LABELS: Readonly<Record<WorkItemState, string>> = { NEW: 'New' };
+export const STATE_LABELS: Readonly<Record<WorkItemState, string>> = {
+  NEW: 'New',
+  READY: 'Ready',
+  TO_DO: 'To do',
+  IN_PROGRESS: 'In progress',
+  IN_REVIEW: 'In review',
+  DONE: 'Done',
+};
 
 /** Filters of the backlog page (US-11); null means any value. */
 export interface BacklogFilter {
