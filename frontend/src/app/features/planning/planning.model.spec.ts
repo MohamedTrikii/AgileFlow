@@ -5,8 +5,12 @@ import {
   loadGauge,
   Release,
   Sprint,
+  SprintPlan,
+  startBlocker,
+  storiesLabel,
   weeksLabel,
 } from './planning.model';
+import { WorkItem } from '../backlog/backlog.model';
 
 const r1: Release = {
   id: 1,
@@ -89,5 +93,28 @@ describe('sprint load (US-16)', () => {
     expect(isOpenForPlanning(planned)).toBe(true);
     expect(isOpenForPlanning({ ...planned, state: 'ACTIVE' })).toBe(false);
     expect(isOpenForPlanning({ ...planned, state: 'CLOSED' })).toBe(false);
+  });
+});
+
+describe('start blocker (US-17)', () => {
+  const sprint = { capacity: 30, load: 0 } as Sprint;
+  const story = { id: 1 } as WorkItem;
+  const plan = (load: number, stories: WorkItem[]) =>
+    ({ sprint: { ...sprint, load }, stories, candidates: [] }) as unknown as SprintPlan;
+
+  it('names what keeps a sprint from starting, as the server will', () => {
+    expect(startBlocker(plan(0, []))).toContain('Plan at least one story');
+    expect(startBlocker(plan(36, [story]))).toBe(
+      'Take 6 points out: the load is over the capacity.',
+    );
+  });
+
+  it('lets a sprint within its capacity start, the limit included', () => {
+    expect(startBlocker(plan(30, [story]))).toBeNull();
+  });
+
+  it('counts stories in words', () => {
+    expect(storiesLabel(1)).toBe('1 story');
+    expect(storiesLabel(3)).toBe('3 stories');
   });
 });

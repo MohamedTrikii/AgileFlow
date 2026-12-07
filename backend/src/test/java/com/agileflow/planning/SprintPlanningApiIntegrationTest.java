@@ -324,6 +324,73 @@ class SprintPlanningApiIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    // --- US-17: start ---
+
+    private ResponseEntity<JsonNode> start(Sprint s, AppUser actor) {
+        return call(HttpMethod.POST, sprintPath(project, s) + "/start", null, actor);
+    }
+
+    @Test
+    void theTeamLeadStartsASprintWithinItsCapacity() {
+        plan(sprint1, ready5, lead);
+
+        ResponseEntity<JsonNode> started = start(sprint1, lead);
+
+        assertThat(started.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(started.getBody().get("sprint").get("state").asText()).isEqualTo("ACTIVE");
+        assertThat(sprints.findById(sprint1.getId()).orElseThrow().isActive()).isTrue();
+    }
+
+    @Test
+    void aLoadEqualToTheCapacityStartsAndOneOverItIsRefusedWithTheGap() {
+        WorkItem five = workItems.saveAndFlush(readyStory("Five more", 5));
+        WorkItem one = workItems.saveAndFlush(readyStory("One more", 1));
+        plan(sprint2, ready5, lead);
+        plan(sprint2, five, lead);
+        plan(sprint2, one, lead);
+
+        ResponseEntity<JsonNode> over = start(sprint2, lead);
+        assertThat(over.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(over.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("load");
+        assertThat(over.getBody().get("message").asText()).contains("11 points", "capacity of 10", "take 1 points out");
+
+        unplan(sprint2, one, lead);
+        assertThat(start(sprint2, lead).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void oneActiveSprintAtATimeNamedInTheRefusal() {
+        plan(sprint1, ready5, lead);
+        start(sprint1, lead);
+        WorkItem other = workItems.saveAndFlush(readyStory("Close a sprint", 3));
+        plan(sprint2, other, lead);
+
+        ResponseEntity<JsonNode> second = start(sprint2, lead);
+
+        assertConflictOnState(second);
+        assertThat(second.getBody().get("message").asText()).contains("Sprint 1");
+        assertThat(sprints.findById(sprint2.getId()).orElseThrow().getState().name()).isEqualTo("PLANNED");
+    }
+
+    @Test
+    void anEmptyOrStartedSprintDoesNotStart() {
+        ResponseEntity<JsonNode> empty = start(sprint1, lead);
+        assertThat(empty.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(empty.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("load");
+
+        plan(sprint1, ready5, lead);
+        start(sprint1, lead);
+        assertConflictOnState(start(sprint1, lead));
+    }
+
+    @Test
+    void theDatabaseKeepsOneActiveSprintPerProject() {
+        jdbc.update("update sprint set state = 'ACTIVE' where id = ?", sprint1.getId());
+
+        assertThatThrownBy(() -> jdbc.update("update sprint set state = 'ACTIVE' where id = ?", sprint2.getId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
     // --- Step 6: security ---
 
     @Test
