@@ -44,6 +44,16 @@ class TeamTest {
     }
 
     @Test
+    void aMemberIsAnyoneInTheTeamWhateverTheirRole() {
+        Team team = new Team("Core Platform");
+        team.addMember(user(1L, "dev@agileflow.io", "Dev"), ProjectRole.DEVELOPER);
+
+        assertThat(team.isMember(1L)).isTrue();
+        assertThat(team.isMember(2L)).isFalse();
+        assertThat(team.isMember(null)).isFalse();
+    }
+
+    @Test
     void rejectsSecondProjectManagerProductOwnerOrTeamLead() {
         Team team = new Team("Alpha");
         team.addMember(user(1L, "pm@agileflow.io", "PM"), ProjectRole.PROJECT_MANAGER);
