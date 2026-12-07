@@ -7,10 +7,11 @@ import {
   Planning,
   Release,
   Sprint,
+  SprintClose,
   SprintPlan,
 } from './planning.model';
 
-/** API operations for a project's planning (US-14 to US-17). */
+/** API operations for a project's planning (US-14 to US-18). */
 @Injectable({ providedIn: 'root' })
 export class PlanningService {
   private readonly api = inject(ApiService);
@@ -54,5 +55,10 @@ export class PlanningService {
   /** Starts a planned sprint within its capacity (US-17). */
   startSprint(projectId: number, sprintId: number): Observable<SprintPlan> {
     return this.api.post<SprintPlan>(`/projects/${projectId}/sprints/${sprintId}/start`, null);
+  }
+
+  /** Closes the active sprint; its unfinished items go back to the backlog (US-18). */
+  closeSprint(projectId: number, sprintId: number): Observable<SprintClose> {
+    return this.api.post<SprintClose>(`/projects/${projectId}/sprints/${sprintId}/close`, null);
   }
 }
