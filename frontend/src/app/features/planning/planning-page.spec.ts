@@ -152,6 +152,29 @@ describe('PlanningPage', () => {
       expect(rows[1].textContent).toContain('No sprint in this release yet.');
     });
 
+    it('shows the load of each sprint, red over the capacity, and opens its screen (US-16)', () => {
+      service.planning.mockReturnValue(
+        of(
+          planning(false, [
+            {
+              ...r1,
+              sprints: [
+                { ...sprint1, load: 21 },
+                { ...sprint2, load: 34 },
+              ],
+            },
+          ]),
+        ),
+      );
+      const { el } = render();
+
+      const loads = el.querySelectorAll('.sprint .capacity');
+      expect(loads[0].textContent?.trim()).toBe('21 / 30 pts');
+      expect(loads[0].classList).not.toContain('over');
+      expect(loads[1].classList).toContain('over');
+      expect(el.querySelector('.sprint h3 a')?.getAttribute('href')).toBe('/projects/7/sprints/10');
+    });
+
     it('offers New sprint on each release to the team lead only', () => {
       service.planning.mockReturnValue(of(planning(false, [r1, r2])));
       expect(render().el.querySelector('[data-action="new-sprint"]')).toBeNull();

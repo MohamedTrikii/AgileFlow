@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.agileflow.common.error.BusinessRuleException;
+import com.agileflow.common.error.ConflictException;
 import com.agileflow.project.domain.Project;
 import com.agileflow.project.domain.ProjectDetails;
 import com.agileflow.team.domain.Team;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** Rules of one sprint (US-15): name, goal, dates inside its release, at most four weeks, capacity, state. */
 class SprintTest {
@@ -99,5 +101,18 @@ class SprintTest {
         assertRefusedOn("capacity", () -> sprint("Sprint 1", null, JAN_4, JAN_15, 1000));
         assertThat(sprint("Sprint 1", null, JAN_4, JAN_15, 1).getCapacity()).isEqualTo(1);
         assertThat(sprint("Sprint 1", null, JAN_4, JAN_15, 999).getCapacity()).isEqualTo(999);
+    }
+
+    @Test
+    void itemsArePlannedOnlyInASprintThatHasNotStarted() {
+        Sprint sprint = sprint(JAN_4, JAN_15);
+        sprint.requireOpenForPlanning();
+
+        for (SprintState started : new SprintState[] {SprintState.ACTIVE, SprintState.CLOSED}) {
+            ReflectionTestUtils.setField(sprint, "state", started);
+            assertThatThrownBy(sprint::requireOpenForPlanning)
+                    .isInstanceOfSatisfying(ConflictException.class,
+                            ex -> assertThat(ex.getFieldErrors().get(0).field()).isEqualTo("state"));
+        }
     }
 }

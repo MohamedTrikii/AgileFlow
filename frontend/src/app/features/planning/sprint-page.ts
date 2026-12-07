@@ -109,9 +109,7 @@ export class SprintPage implements OnInit {
   }
 
   /** A story dropped on the other list is planned or taken out; a drop on its own list changes nothing. */
-  protected drop(
-    event: CdkDragDrop<'candidates' | 'sprint', 'candidates' | 'sprint', WorkItem>,
-  ): void {
+  protected drop(event: CdkDragDrop<string, string, WorkItem>): void {
     if (event.previousContainer === event.container) {
       return;
     }
