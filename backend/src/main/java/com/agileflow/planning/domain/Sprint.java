@@ -142,6 +142,19 @@ public class Sprint implements Scheduled {
         state = SprintState.ACTIVE;
     }
 
+    /**
+     * Active → Closed (US-18): the sprint is over and never changes again. The caller sends its unfinished items
+     * back to the backlog in the same transaction.
+     *
+     * @throws ConflictException on {@code state} for a sprint that is not active
+     */
+    public void close() {
+        if (state != SprintState.ACTIVE) {
+            throw new ConflictException("state", "Sprint \"" + name + "\" is " + state + "; only the active sprint closes");
+        }
+        state = SprintState.CLOSED;
+    }
+
     /** Whether the sprint is the project's active one (US-17). */
     public boolean isActive() {
         return state == SprintState.ACTIVE;
