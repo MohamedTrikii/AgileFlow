@@ -126,7 +126,8 @@ export function burndownGeometry(
   }
   return {
     actual: path(known),
-    ideal: path(points.map((point) => point.ideal)),
+    // The ideal is a straight line: its daily values are rounded, so it is drawn from its two ends.
+    ideal: path(points.length > 1 ? [points[0].ideal, points[points.length - 1].ideal] : []),
     days: points,
     yTicks,
     lastActual:

@@ -4,7 +4,8 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/agileflow}
     username: ${SPRING_DATASOURCE_USERNAME:agileflow}
-    password: ${SPRING_DATASOURCE_PASSWORD:agileflow}
+    # No default: a password in Git would end up in every environment that forgets to set one.
+    password: ${SPRING_DATASOURCE_PASSWORD:}
   jpa:
     open-in-view: false
     hibernate:

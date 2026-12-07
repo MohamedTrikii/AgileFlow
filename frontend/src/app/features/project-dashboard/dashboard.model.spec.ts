@@ -49,7 +49,7 @@ describe('burndownGeometry', () => {
     const geometry = burndownGeometry(days, frame);
 
     expect(geometry.actual).toBe('M0,0 L50,30');
-    expect(geometry.ideal).toBe('M0,0 L50,50 L100,100');
+    expect(geometry.ideal).toBe('M0,0 L100,100');
     expect(geometry.days[2].actual).toBeNull();
     expect(geometry.lastActual).toEqual({ x: 50, y: 30, value: 7 });
   });

@@ -8,6 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { errorMessage } from '../../../core/api/api-error';
+import { EMAIL_MAX, PASSWORD_MAX } from '../../../core/auth/auth.model';
 import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
@@ -39,11 +40,11 @@ export class Login {
   protected readonly form = new FormGroup({
     email: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.email, Validators.maxLength(254)],
+      validators: [Validators.required, Validators.email, Validators.maxLength(EMAIL_MAX)],
     }),
     password: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(128)],
+      validators: [Validators.required, Validators.maxLength(PASSWORD_MAX)],
     }),
   });
 

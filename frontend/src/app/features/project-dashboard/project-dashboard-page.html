@@ -145,7 +145,7 @@
               let i = $index;
               let last = $last
             ) {
-              @if (i === 0 || last || i % 2 === 0) {
+              @if (last || (i % 2 === 0 && geometry().days.length - 1 - i >= 2)) {
                 <text
                   class="tick"
                   [attr.x]="point.x"

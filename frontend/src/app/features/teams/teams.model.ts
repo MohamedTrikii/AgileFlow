@@ -2,6 +2,9 @@ import { SystemRole } from '../users/users.model';
 
 export type ProjectRole = 'PROJECT_MANAGER' | 'PRODUCT_OWNER' | 'TEAM_LEAD' | 'DEVELOPER';
 
+/** Same limit as the backend's Team.MAX_NAME_LENGTH. */
+export const TEAM_NAME_MAX = 100;
+
 export const PROJECT_ROLES: readonly { value: ProjectRole; label: string }[] = [
   { value: 'PROJECT_MANAGER', label: 'Project Manager' },
   { value: 'PRODUCT_OWNER', label: 'Product Owner' },

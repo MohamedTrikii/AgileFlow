@@ -8,13 +8,16 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { applyFieldErrors, errorMessage } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
-import { TeamSummary } from './teams.model';
+import { EmptyState, ErrorState } from '../../shared/states';
+import { TEAM_NAME_MAX, TeamSummary } from './teams.model';
 import { TeamsService } from './teams.service';
 
 /** Teams directory and ADMIN team creation screen (US-03). */
 @Component({
   selector: 'app-teams-page',
   imports: [
+    EmptyState,
+    ErrorState,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -38,10 +41,12 @@ export class TeamsPage implements OnInit {
   protected readonly actionError = signal<string | null>(null);
   protected readonly submitting = signal(false);
 
+  protected readonly teamNameMax = TEAM_NAME_MAX;
+
   protected readonly form = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(100)],
+      validators: [Validators.required, Validators.maxLength(TEAM_NAME_MAX)],
     }),
   });
 

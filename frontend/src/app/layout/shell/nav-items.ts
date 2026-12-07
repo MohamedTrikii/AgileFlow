@@ -21,21 +21,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     visibleTo: anyUser,
   },
   { label: 'Projects', icon: 'folder_open', route: '/projects', enabled: true, visibleTo: anyUser },
-  {
-    label: 'Backlog',
-    icon: 'format_list_bulleted',
-    route: '/backlog',
-    enabled: false,
-    visibleTo: anyUser,
-  },
-  {
-    label: 'Sprints',
-    icon: 'directions_run',
-    route: '/sprints',
-    enabled: false,
-    visibleTo: anyUser,
-  },
-  { label: 'Board', icon: 'view_kanban', route: '/board', enabled: false, visibleTo: anyUser },
   { label: 'Teams', icon: 'groups', route: '/teams', enabled: true, visibleTo: teamManagers },
   { label: 'Users', icon: 'manage_accounts', route: '/users', enabled: true, visibleTo: adminOnly },
 ];

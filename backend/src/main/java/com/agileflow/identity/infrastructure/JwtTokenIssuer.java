@@ -20,7 +20,6 @@ import org.springframework.stereotype.Component;
 public class JwtTokenIssuer implements TokenIssuer {
 
     public static final String CLAIM_EMAIL = "email";
-    public static final String CLAIM_ROLES = "roles";
 
     private final JwtProperties properties;
     private final MACSigner signer;

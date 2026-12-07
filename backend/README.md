@@ -14,14 +14,15 @@ com.agileflow
 ```
 
 ## Run locally (without Docker)
-Needs a PostgreSQL on `localhost:5432` (database/user/password `agileflow`, or set the variables below).
+Needs a PostgreSQL on `localhost:5432` (database and user `agileflow`) and its password in `SPRING_DATASOURCE_PASSWORD`; with Docker, start the database with `docker-compose.db-port.yml` and use `POSTGRES_PASSWORD` from `.env`.
 ```bash
 ./mvnw spring-boot:run
 ```
 | Variable | Default |
 |---|---|
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/agileflow` |
-| `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | `agileflow` / `agileflow` |
+| `SPRING_DATASOURCE_USERNAME` | `agileflow` |
+| `SPRING_DATASOURCE_PASSWORD` | none: required |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` (comma-separated) |
 | `SERVER_PORT` | `8080` — use `8081` when the gateway runs locally too |
 

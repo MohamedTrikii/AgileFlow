@@ -26,12 +26,15 @@ import {
   TeamDetail,
   TeamMemberItem,
 } from './teams.model';
+import { EmptyState, ErrorState } from '../../shared/states';
 import { TeamsService } from './teams.service';
 
 /** Team members and project roles management screen (US-04). */
 @Component({
   selector: 'app-team-members-page',
   imports: [
+    EmptyState,
+    ErrorState,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

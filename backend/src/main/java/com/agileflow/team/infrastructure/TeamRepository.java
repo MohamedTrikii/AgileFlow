@@ -17,6 +17,9 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     List<Team> findAllByOrderByNameAsc();
 
     @EntityGraph(attributePaths = {"members", "members.user"})
+    List<Team> findAllByIdInOrderByNameAsc(List<Long> ids);
+
+    @EntityGraph(attributePaths = {"members", "members.user"})
     Optional<Team> findWithMembersById(Long id);
 
     @Query("select m.team.id from TeamMember m where m.user.id = :userId")
