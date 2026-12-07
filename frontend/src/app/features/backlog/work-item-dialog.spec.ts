@@ -18,6 +18,8 @@ const epic: WorkItem = {
   acceptanceCriteria: null,
   remainingHours: null,
   rank: 0,
+  assignee: null,
+  backup: null,
   createdAt: '2026-12-06T08:00:00Z',
   updatedAt: '2026-12-06T08:00:00Z',
 };

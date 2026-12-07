@@ -6,6 +6,8 @@ import com.agileflow.TestcontainersConfiguration;
 import com.agileflow.identity.domain.AppUser;
 import com.agileflow.identity.domain.SystemRole;
 import com.agileflow.identity.infrastructure.UserRepository;
+import com.agileflow.project.infrastructure.ProjectRepository;
+import com.agileflow.team.infrastructure.TeamRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.nimbusds.jwt.SignedJWT;
 import java.util.Map;
@@ -34,6 +36,12 @@ class AuthApiIntegrationTest {
     UserRepository users;
 
     @Autowired
+    ProjectRepository projects;
+
+    @Autowired
+    TeamRepository teams;
+
+    @Autowired
     PasswordEncoder encoder;
 
     @Autowired
@@ -43,6 +51,9 @@ class AuthApiIntegrationTest {
 
     @BeforeEach
     void seed() {
+        // Projects and teams left by other classes still reference users.
+        projects.deleteAll();
+        teams.deleteAll();
         users.deleteAll();
         active = users.save(new AppUser("lead@agileflow.io", encoder.encode(PASSWORD), "Mohamed Triki", SystemRole.ADMIN));
         AppUser inactive = new AppUser("gone@agileflow.io", encoder.encode(PASSWORD), "Gone", SystemRole.OPERATOR);

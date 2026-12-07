@@ -86,6 +86,22 @@ public class BacklogController {
         return service.edit(projectId, id, request, AuthenticatedUser.from(jwt));
     }
 
+    /** Gives a story or a task its assignee and backup (US-19). */
+    @PutMapping("/work-items/{id}/assignment")
+    @Operation(summary = "Assign a story or a task",
+            description = "Replaces the assignee and the backup as a pair; both null clear them. Both must be active members of the project's team, the backup needs an assignee and is someone else.")
+    @ApiResponse(responseCode = "200", description = "The item with its assignee and backup")
+    @ApiResponse(responseCode = "400", description = "Not a story or a task, a user who is not an active member of the team, a backup without an assignee, or the backup is the assignee", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "403", description = "Not an administrator or the team's team lead", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public WorkItemResponse assign(
+            @PathVariable Long projectId,
+            @PathVariable Long id,
+            @RequestBody AssignWorkItemRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.assign(projectId, id, request, AuthenticatedUser.from(jwt));
+    }
+
     /** Moves a work item to another position among its siblings (US-11). */
     @PatchMapping("/work-items/{id}/rank")
     @Operation(summary = "Reorder a work item",
