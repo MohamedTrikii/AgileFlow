@@ -20,6 +20,9 @@
       <a mat-stroked-button data-action="planning" [routerLink]="['/projects', p.id, 'planning']"
         ><mat-icon>event</mat-icon> Planning</a
       >
+      <a mat-stroked-button data-action="board" [routerLink]="['/projects', p.id, 'board']"
+        ><mat-icon>view_kanban</mat-icon> Board</a
+      >
       @if (p.canManage) {
         <a mat-stroked-button data-action="edit" [routerLink]="['/projects', p.id, 'edit']"
           ><mat-icon>edit</mat-icon> Edit</a

@@ -1,0 +1,176 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { WorkItem } from '../backlog/backlog.model';
+import { Board } from './board.model';
+import { BoardPage } from './board-page';
+import { BoardService } from './board.service';
+
+const story: WorkItem = {
+  id: 30,
+  type: 'USER_STORY',
+  parentId: 20,
+  title: 'Plan a sprint',
+  description: null,
+  priority: 'MUST',
+  state: 'TO_DO',
+  storyPoints: 5,
+  acceptanceCriteria: 'Criteria',
+  remainingHours: null,
+  rank: 0,
+  assignee: { id: 2, fullName: 'Karim Dev' },
+  backup: null,
+  createdAt: '2026-12-06T08:00:00Z',
+  updatedAt: '2026-12-06T08:00:00Z',
+};
+const task: WorkItem = {
+  ...story,
+  id: 31,
+  type: 'TASK',
+  parentId: 30,
+  title: 'Write the migration',
+  state: 'IN_PROGRESS',
+  storyPoints: null,
+  acceptanceCriteria: null,
+  remainingHours: 4,
+  assignee: null,
+};
+const done: WorkItem = { ...story, id: 32, title: 'Log in', state: 'DONE', storyPoints: 3 };
+
+function board(change: Partial<Board> = {}): Board {
+  return {
+    projectId: 7,
+    projectKey: 'AGF',
+    projectName: 'AgileFlow',
+    sprint: {
+      id: 1,
+      releaseId: 3,
+      name: 'Sprint 1',
+      goal: 'Run a sprint',
+      startDate: '2027-01-04',
+      endDate: '2027-01-15',
+      capacity: 30,
+      state: 'ACTIVE',
+      load: 8,
+    },
+    cards: [
+      { item: story, storyTitle: null, canMove: true },
+      { item: task, storyTitle: 'Plan a sprint', canMove: false },
+      { item: done, storyTitle: null, canMove: false },
+    ],
+    ...change,
+  };
+}
+
+describe('BoardPage', () => {
+  const service = { board: vi.fn() };
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [BoardPage],
+      providers: [provideRouter([]), { provide: BoardService, useValue: service }],
+    }).compileComponents();
+  });
+
+  function render() {
+    const fixture = TestBed.createComponent(BoardPage);
+    fixture.componentRef.setInput('id', '7');
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  function column(el: HTMLElement, state: string): HTMLElement {
+    return el.querySelector(`[data-column="${state}"]`) as HTMLElement;
+  }
+
+  it('shows the sprint and four columns with their card counts', () => {
+    service.board.mockReturnValue(of(board()));
+    const { el } = render();
+
+    expect(service.board).toHaveBeenCalledWith(7);
+    expect(el.textContent).toContain('Board · AGF');
+    expect(el.textContent).toContain('Sprint 1');
+    expect(el.textContent).toContain('Run a sprint');
+    const headings = Array.from(el.querySelectorAll('[data-column] h2')).map((h) =>
+      h.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(headings).toEqual(['To do 1', 'In progress 1', 'In review 0', 'Done 1']);
+    expect(column(el, 'IN_REVIEW').textContent).toContain('Nothing here.');
+  });
+
+  it('shows each card with its type, points or hours, story and assignee', () => {
+    service.board.mockReturnValue(of(board()));
+    const { el } = render();
+
+    const storyCard = column(el, 'TO_DO').querySelector('[data-card="30"]') as HTMLElement;
+    expect(storyCard.textContent).toContain('Plan a sprint');
+    expect(storyCard.querySelector('.points')?.textContent?.trim()).toBe('5');
+    expect(storyCard.textContent).toContain('KD');
+
+    const taskCard = column(el, 'IN_PROGRESS').querySelector('[data-card="31"]') as HTMLElement;
+    expect(taskCard.textContent).toContain('Write the migration');
+    expect(taskCard.textContent).toContain('4 h');
+    expect(taskCard.querySelector('.story')?.textContent).toContain('Plan a sprint');
+    expect(taskCard.textContent).toContain('Unassigned');
+
+    expect(column(el, 'DONE').querySelector('[data-card="32"]')).not.toBeNull();
+  });
+
+  it('without an active sprint, says so and links to the planning', () => {
+    service.board.mockReturnValue(of(board({ sprint: null, cards: [] })));
+    const { el } = render();
+
+    expect(el.textContent).toContain('No active sprint');
+    expect(el.querySelector('[data-column]')).toBeNull();
+    expect(el.querySelector('a[href="/projects/7/planning"]')).not.toBeNull();
+  });
+
+  it('refresh reloads the board in place', () => {
+    service.board.mockReturnValue(of(board()));
+    const { fixture, el } = render();
+    service.board.mockReturnValue(
+      of(
+        board({
+          cards: [{ item: { ...story, state: 'IN_PROGRESS' }, storyTitle: null, canMove: true }],
+        }),
+      ),
+    );
+
+    (el.querySelector('[data-action="refresh"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(service.board).toHaveBeenCalledTimes(2);
+    expect(column(el, 'IN_PROGRESS').querySelector('[data-card="30"]')).not.toBeNull();
+    expect(column(el, 'TO_DO').querySelector('[data-card]')).toBeNull();
+  });
+
+  it('a failed refresh keeps the board and says why', () => {
+    service.board.mockReturnValue(of(board()));
+    const { fixture, el } = render();
+    service.board.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' })),
+    );
+
+    (el.querySelector('[data-action="refresh"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'The board was not refreshed',
+    );
+    expect(column(el, 'TO_DO').querySelector('[data-card="30"]')).not.toBeNull();
+  });
+
+  it('a failed first load shows the error with a retry', () => {
+    service.board.mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 403, error: { message: 'Not your project' } }),
+      ),
+    );
+    const { el } = render();
+
+    expect(el.textContent).toContain('Could not load the board');
+    expect(el.querySelector('[data-column]')).toBeNull();
+  });
+});

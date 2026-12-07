@@ -117,4 +117,15 @@ class WorkItemAssignmentTest {
         assertThat(story.getAssignee()).isNull();
         assertThat(story.getBackup()).isNull();
     }
+
+    @Test
+    void theAssigneeAndTheBackupWorkOnTheItemNobodyElse() {
+        story.assign(2L, 3L);
+
+        assertThat(story.isWorkedOnBy(2L)).isTrue();
+        assertThat(story.isWorkedOnBy(3L)).isTrue();
+        assertThat(story.isWorkedOnBy(1L)).isFalse();
+        assertThat(story.isWorkedOnBy(null)).isFalse();
+        assertThat(feature.isWorkedOnBy(2L)).isFalse();
+    }
 }

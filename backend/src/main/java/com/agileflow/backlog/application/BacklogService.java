@@ -4,6 +4,7 @@ import com.agileflow.backlog.api.AssignWorkItemRequest;
 import com.agileflow.backlog.api.BacklogResponse;
 import com.agileflow.backlog.api.CreateWorkItemRequest;
 import com.agileflow.backlog.api.PersonResponse;
+import com.agileflow.backlog.api.SprintItemResponse;
 import com.agileflow.backlog.api.SprintOutcomeResponse;
 import com.agileflow.backlog.api.UpdateWorkItemRequest;
 import com.agileflow.backlog.api.WorkItemResponse;
@@ -219,6 +220,21 @@ public class BacklogService {
                 stories.stream().filter(story -> story.isIn(sprintId)).map(WorkItemResponse::from).toList(),
                 stories.stream().filter(story -> story.getState() == WorkItemState.READY)
                         .map(WorkItemResponse::from).toList());
+    }
+
+    /**
+     * The stories and tasks of a sprint as board cards (US-20), in backlog order so each task follows its story;
+     * each card says whether {@code userId} may move it.
+     */
+    @Transactional(readOnly = true)
+    public List<SprintItemResponse> sprintItems(Long projectId, Long sprintId, Long userId) {
+        return BacklogRanking.inBacklogOrder(workItems.findByProjectIdOrderByRankAscIdAsc(projectId)).stream()
+                .filter(item -> item.isIn(sprintId))
+                .map(item -> new SprintItemResponse(
+                        WorkItemResponse.from(item),
+                        item.getType() == WorkItemType.TASK ? item.getParentTitle() : null,
+                        item.isWorkedOnBy(userId)))
+                .toList();
     }
 
     /** The story points planned in each sprint of the project; a sprint without items is absent. */

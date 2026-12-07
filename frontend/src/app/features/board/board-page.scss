@@ -1,0 +1,162 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  color: var(--af-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--af-primary);
+  }
+}
+
+.header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.goal {
+  margin: 0.35rem 0 0;
+  font-style: italic;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  padding: 4rem 0;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  gap: 1rem;
+  align-items: start;
+  overflow-x: auto;
+}
+
+.column {
+  padding: 0.75rem;
+  border-radius: 14px;
+  background: var(--af-bg);
+  border: 1px solid var(--af-border);
+
+  h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 0.75rem;
+    font-size: 0.95rem;
+  }
+}
+
+.count {
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--af-muted);
+  background: var(--af-surface);
+  border: 1px solid var(--af-border);
+}
+
+.cards {
+  display: grid;
+  gap: 0.5rem;
+  min-height: 3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-left: 4px solid var(--af-primary);
+
+  &.task {
+    border-left-color: var(--af-accent);
+  }
+}
+
+.card-head,
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.type {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--af-muted);
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.story {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--af-muted);
+}
+
+.points,
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.points {
+  background: var(--af-bg);
+  border: 1px solid var(--af-border);
+}
+
+.hours {
+  font-size: 0.75rem;
+  color: var(--af-muted);
+}
+
+.avatar {
+  color: var(--af-primary);
+  background: var(--af-primary-soft);
+}
+
+.unassigned {
+  font-size: 0.75rem;
+  color: var(--af-muted);
+}
+
+.empty {
+  padding: 0.75rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--af-muted);
+  border: 1px dashed var(--af-border);
+  border-radius: 10px;
+}

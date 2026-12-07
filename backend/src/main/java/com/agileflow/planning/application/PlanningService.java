@@ -24,6 +24,7 @@ import com.agileflow.project.domain.Planning;
 import com.agileflow.project.domain.Project;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -175,6 +176,16 @@ public class PlanningService {
         log.info("Sprint closed: id={} projectId={} donePoints={} returnedPoints={} by userId={}",
                 sprintId, projectId, outcome.donePoints(), outcome.returnedPoints(), actor.userId());
         return new SprintCloseResponse(outcome, sprintPlan(planning.getProject(), sprint, actor));
+    }
+
+    /**
+     * The project's active sprint with its load, if any (US-20). For other features: the caller has checked that
+     * the actor sees the project.
+     */
+    @Transactional(readOnly = true)
+    public Optional<SprintResponse> activeSprint(Project project) {
+        return sprints.findFirstByPlanningIdAndState(project.getPlanning().getId(), SprintState.ACTIVE)
+                .map(sprint -> SprintResponse.from(sprint, backlog.sprintStories(project.getId(), sprint.getId()).load()));
     }
 
     private SprintPlanResponse sprintPlan(Project project, Sprint sprint, AuthenticatedUser actor) {
