@@ -256,6 +256,18 @@ public class WorkItem {
         this.backup = newBackup;
     }
 
+    /**
+     * Whether {@code userId} works on this item: its assignee or its backup (US-19). Only they move it on the
+     * board (US-21).
+     */
+    public boolean isWorkedOnBy(Long userId) {
+        return userId != null && (isUser(assignee, userId) || isUser(backup, userId));
+    }
+
+    private static boolean isUser(AppUser user, Long userId) {
+        return user != null && userId.equals(user.getId());
+    }
+
     /** Whether this type of item has an assignee and a backup: user stories and tasks (US-19). */
     public boolean isAssignable() {
         return type == WorkItemType.USER_STORY || type == WorkItemType.TASK;
