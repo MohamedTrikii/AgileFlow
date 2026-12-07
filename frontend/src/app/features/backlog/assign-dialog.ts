@@ -51,9 +51,18 @@ export class AssignDialog {
     initialValue: this.form.controls.assigneeId.value,
   });
 
+  /**
+   * The team's active members, and whoever is assigned now but no longer is one (left the team or was
+   * deactivated): shown so the picker is not blank, and refused by the server until replaced.
+   */
+  protected readonly choices: readonly Choice[] = withFormerMembers(this.data.members, [
+    this.data.item.assignee,
+    this.data.item.backup,
+  ]);
+
   /** The backup is someone else than the assignee, and only once there is an assignee. */
   protected readonly backupChoices = computed(() =>
-    this.data.members.filter((member) => member.id !== this.assigneeId()),
+    this.choices.filter((choice) => choice.id !== this.assigneeId()),
   );
 
   constructor() {
@@ -96,4 +105,22 @@ export class AssignDialog {
         },
       });
   }
+}
+
+/** A person the pickers offer; `former` when no longer an active member of the team. */
+interface Choice extends Person {
+  readonly former: boolean;
+}
+
+function withFormerMembers(
+  members: readonly Person[],
+  assigned: readonly (Person | null)[],
+): Choice[] {
+  const choices: Choice[] = members.map((member) => ({ ...member, former: false }));
+  for (const person of assigned) {
+    if (person && !choices.some((choice) => choice.id === person.id)) {
+      choices.push({ ...person, former: true });
+    }
+  }
+  return choices;
 }

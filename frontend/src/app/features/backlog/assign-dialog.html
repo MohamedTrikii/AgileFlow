@@ -14,8 +14,13 @@
       <mat-label>Assignee</mat-label>
       <mat-select formControlName="assigneeId">
         <mat-option [value]="null">Nobody</mat-option>
-        @for (member of data.members; track member.id) {
-          <mat-option [value]="member.id">{{ member.fullName }}</mat-option>
+        @for (choice of choices; track choice.id) {
+          <mat-option [value]="choice.id">
+            {{ choice.fullName }}
+            @if (choice.former) {
+              <span class="text-[var(--af-danger)]"> · no longer in the team</span>
+            }
+          </mat-option>
         }
       </mat-select>
       <mat-hint>Works on the item and moves it on the board.</mat-hint>
@@ -28,8 +33,13 @@
       <mat-label>Backup</mat-label>
       <mat-select formControlName="backupId">
         <mat-option [value]="null">Nobody</mat-option>
-        @for (member of backupChoices(); track member.id) {
-          <mat-option [value]="member.id">{{ member.fullName }}</mat-option>
+        @for (choice of backupChoices(); track choice.id) {
+          <mat-option [value]="choice.id">
+            {{ choice.fullName }}
+            @if (choice.former) {
+              <span class="text-[var(--af-danger)]"> · no longer in the team</span>
+            }
+          </mat-option>
         }
       </mat-select>
       <mat-hint>Takes over when the assignee is away.</mat-hint>
