@@ -20,7 +20,20 @@
         <p class="goal">{{ p.sprint.goal }}</p>
       }
     </div>
-    <app-load-bar [load]="p.sprint.load" [capacity]="p.sprint.capacity" />
+    <div class="header-actions">
+      <app-load-bar [load]="p.sprint.load" [capacity]="p.sprint.capacity" />
+      @if (canPlan()) {
+        <button
+          mat-flat-button
+          type="button"
+          data-action="start-sprint"
+          [disabled]="busy()"
+          (click)="start(p)"
+        >
+          <mat-icon>play_arrow</mat-icon> Start sprint
+        </button>
+      }
+    </div>
   </section>
 
   @if (actionError(); as message) {
