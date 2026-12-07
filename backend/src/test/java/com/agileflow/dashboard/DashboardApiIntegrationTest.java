@@ -222,4 +222,24 @@ class DashboardApiIntegrationTest {
         assertThat(dashboard.get("byState").get("TO_DO").asInt()).isZero();
         assertThat(dashboard.get("lateItems").asInt()).isZero();
     }
+
+    // --- Step 6: security ---
+
+    @Test
+    void onlyTheTeamSeesTheDashboard() {
+        assertThat(get(path(), outsider).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get("/api/projects/999999/dashboard", dev).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(http.exchange(path(), HttpMethod.GET, HttpEntity.EMPTY, JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void anotherProjectsSprintNeverShowsHere() {
+        Project other = projects.saveAndFlush(new Project(project.getTeam(), details("WEB")));
+
+        JsonNode dashboard = get("/api/projects/" + other.getId() + "/dashboard", dev).getBody();
+
+        assertThat(dashboard.get("sprint").isNull()).isTrue();
+        assertThat(dashboard.get("progress").get("totalPoints").asInt()).isZero();
+    }
 }
