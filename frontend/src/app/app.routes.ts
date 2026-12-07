@@ -56,6 +56,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/planning/sprint-page').then((m) => m.SprintPage),
       },
       {
+        path: 'projects/:id/board',
+        title: 'Board · AgileFlow',
+        loadComponent: () => import('./features/board/board-page').then((m) => m.BoardPage),
+      },
+      {
         path: 'projects/:id/edit',
         title: 'Edit project · AgileFlow',
         loadComponent: () =>

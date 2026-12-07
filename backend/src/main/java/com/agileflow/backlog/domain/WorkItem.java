@@ -347,6 +347,11 @@ public class WorkItem {
         return Objects.equals(getProject().getId(), other.getId());
     }
 
+    /** The parent's title, or {@code null} for an epic. */
+    public String getParentTitle() {
+        return parent == null ? null : parent.getTitle();
+    }
+
     /** The parent's id, without loading the parent. */
     public Long parentId() {
         return parent == null ? null : parent.getId();
