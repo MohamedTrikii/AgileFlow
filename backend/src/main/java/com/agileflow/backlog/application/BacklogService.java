@@ -269,6 +269,23 @@ public class BacklogService {
                 itemId, move.label(), from, item.getState(), projectId, userId);
     }
 
+    /**
+     * The product owner, or an administrator, accepts a story of the active sprint in review once its tasks are all
+     * Done (US-22). The story is read under a row lock; who may accept is checked before its state. For the board:
+     * the caller has checked that the actor sees the project.
+     */
+    @Transactional
+    public void acceptStory(Project project, Long itemId, Long activeSprint, AuthenticatedUser actor) {
+        WorkItem story = workItems.lockByIdAndProjectId(itemId, project.getId())
+                .orElseThrow(() -> new NotFoundException("Work item " + itemId + " not found in this project"));
+        if (!isProductOwnerOrAdmin(project, actor)) {
+            throw new ForbiddenException("Only an administrator or the product owner of this project's team accepts a story");
+        }
+        story.accept(workItems.countByParentIdAndStateNot(itemId, WorkItemState.DONE), activeSprint);
+        workItems.saveAndFlush(story);
+        log.info("Story accepted: id={} projectId={} by userId={}", itemId, project.getId(), actor.userId());
+    }
+
     /** The story points planned in each sprint of the project; a sprint without items is absent. */
     @Transactional(readOnly = true)
     public Map<Long, Integer> loadBySprint(Long projectId) {

@@ -54,4 +54,4 @@ may accept it now: product owner or administrator, a story in review, no open ta
 | 6 | A task moved to Done on the board | `doneAt` set |
 | 7 | The team lead, a developer (even the assignee) | `403`, unchanged |
 | 8 | Outsider `403`; unknown item or item of another project `404` | |
-| 9 | Board page | *Accept* on a story in review for the product owner; disabled, saying how many tasks are open, until they are Done; the board after the accept shows it in *Done* |
+| 9 | Board page | a story card says how many of its tasks are open; *Accept* on a story in review for the product owner once none is, with a confirmation; the board after the accept shows it in *Done* |

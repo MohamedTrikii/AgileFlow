@@ -190,3 +190,13 @@
   outline-offset: 4px;
   border-radius: 10px;
 }
+
+.open-tasks {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--af-status-on-hold);
+}
+
+.accept {
+  justify-self: start;
+}
