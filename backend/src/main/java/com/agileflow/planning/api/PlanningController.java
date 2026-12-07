@@ -13,6 +13,7 @@ import java.net.URI;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Endpoints for the planning of a project: its releases (US-14) and their sprints (US-15). */
+/** Endpoints for the planning of a project: its releases (US-14), their sprints (US-15) and what they hold (US-16). */
 @RestController
 @RequestMapping("/api/projects/{projectId}")
 @Tag(name = "Planning", description = "Read a project's planning, create its releases and sprints")
@@ -57,6 +58,48 @@ public class PlanningController {
         ReleaseResponse created = service.createRelease(projectId, request, AuthenticatedUser.from(jwt));
         URI location = URI.create("/api/projects/" + projectId + "/planning");
         return ResponseEntity.created(location).body(created);
+    }
+
+    /** Returns a sprint with its stories and the Ready stories that may join them (US-16). */
+    @GetMapping("/sprints/{sprintId}")
+    @Operation(summary = "Get a sprint's plan", description = "The sprint with its load, its user stories and the project's Ready stories, each in backlog order.")
+    @ApiResponse(responseCode = "200", description = "The sprint's plan")
+    @ApiResponse(responseCode = "403", description = "Not a member of the project's team", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project, or no such sprint in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public SprintPlanResponse sprint(
+            @PathVariable Long projectId, @PathVariable Long sprintId, @AuthenticationPrincipal Jwt jwt) {
+        return service.sprint(projectId, sprintId, AuthenticatedUser.from(jwt));
+    }
+
+    /** Plans a Ready story in a sprint that has not started; its tasks follow it (US-16). */
+    @PostMapping("/sprints/{sprintId}/items")
+    @Operation(summary = "Plan a story in a sprint", description = "Ready → To do for the story and New → To do for its tasks. Beyond the capacity is allowed; starting such a sprint is not.")
+    @ApiResponse(responseCode = "200", description = "The sprint's plan, with the story")
+    @ApiResponse(responseCode = "400", description = "No story given", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "403", description = "Not a member of the team, or neither its team lead nor an administrator", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project, or no such sprint or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Not a user story, not READY, or the sprint has started", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public SprintPlanResponse planItem(
+            @PathVariable Long projectId,
+            @PathVariable Long sprintId,
+            @Valid @RequestBody PlanItemRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.planItem(projectId, sprintId, request.workItemId(), AuthenticatedUser.from(jwt));
+    }
+
+    /** Takes a story out of a sprint that has not started, back to Ready (US-16). */
+    @DeleteMapping("/sprints/{sprintId}/items/{workItemId}")
+    @Operation(summary = "Take a story out of a sprint", description = "To do → Ready for the story and To do → New for its tasks.")
+    @ApiResponse(responseCode = "200", description = "The sprint's plan, without the story")
+    @ApiResponse(responseCode = "403", description = "Not a member of the team, or neither its team lead nor an administrator", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project, or no such sprint or work item in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Not a story planned in this sprint, or the sprint has started", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public SprintPlanResponse unplanItem(
+            @PathVariable Long projectId,
+            @PathVariable Long sprintId,
+            @PathVariable Long workItemId,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.unplanItem(projectId, sprintId, workItemId, AuthenticatedUser.from(jwt));
     }
 
     /** Creates a planned sprint in a release of the project (US-15). */

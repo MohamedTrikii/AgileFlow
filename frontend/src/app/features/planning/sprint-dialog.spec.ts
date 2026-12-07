@@ -23,6 +23,7 @@ const saved: Sprint = {
   endDate: '2027-01-15',
   capacity: 30,
   state: 'PLANNED',
+  load: 0,
 };
 
 describe('SprintDialog', () => {

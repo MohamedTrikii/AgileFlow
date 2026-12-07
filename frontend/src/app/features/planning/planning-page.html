@@ -67,7 +67,9 @@
               @for (s of r.sprints; track s.id) {
                 <li class="sprint">
                   <div class="sprint-main">
-                    <h3>{{ s.name }}</h3>
+                    <h3>
+                      <a [routerLink]="['/projects', id(), 'sprints', s.id]">{{ s.name }}</a>
+                    </h3>
                     <p>
                       {{ s.startDate | date: 'mediumDate' }} → {{ s.endDate | date: 'mediumDate' }}
                     </p>
@@ -75,7 +77,9 @@
                       <p class="goal">{{ s.goal }}</p>
                     }
                   </div>
-                  <span class="capacity">{{ s.capacity }} pts capacity</span>
+                  <span class="capacity" [class.over]="s.load > s.capacity"
+                    >{{ s.load }} / {{ s.capacity }} pts</span
+                  >
                   <span class="state" [attr.data-state]="s.state">{{ stateLabel(s) }}</span>
                 </li>
               }

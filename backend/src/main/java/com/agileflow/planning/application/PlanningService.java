@@ -1,5 +1,6 @@
 package com.agileflow.planning.application;
 
+import com.agileflow.backlog.application.BacklogService;
 import com.agileflow.common.error.ForbiddenException;
 import com.agileflow.common.error.NotFoundException;
 import com.agileflow.common.security.AuthenticatedUser;
@@ -7,6 +8,7 @@ import com.agileflow.planning.api.CreateReleaseRequest;
 import com.agileflow.planning.api.CreateSprintRequest;
 import com.agileflow.planning.api.PlanningResponse;
 import com.agileflow.planning.api.ReleaseResponse;
+import com.agileflow.planning.api.SprintPlanResponse;
 import com.agileflow.planning.api.SprintResponse;
 import com.agileflow.planning.domain.Release;
 import com.agileflow.planning.domain.Schedule;
@@ -26,8 +28,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Planning use cases (US-14, US-15): the members of a project's team read its planning; an administrator or the
- * team lead of the project's team creates its releases and their sprints.
+ * Planning use cases (US-14 to US-16): the members of a project's team read its planning; an administrator or the
+ * team lead of the project's team creates its releases and their sprints, and plans stories in them.
  */
 @Service
 public class PlanningService {
@@ -40,13 +42,15 @@ public class PlanningService {
     private final PlanningRepository plannings;
     private final ReleaseRepository releases;
     private final SprintRepository sprints;
+    private final BacklogService backlog;
 
     public PlanningService(ProjectService projectService, PlanningRepository plannings, ReleaseRepository releases,
-            SprintRepository sprints) {
+            SprintRepository sprints, BacklogService backlog) {
         this.projectService = projectService;
         this.plannings = plannings;
         this.releases = releases;
         this.sprints = sprints;
+        this.backlog = backlog;
     }
 
     /** The project's releases by start date, each with its sprints by start date, and whether the actor plans. */
@@ -54,9 +58,10 @@ public class PlanningService {
     public PlanningResponse planning(Long projectId, AuthenticatedUser actor) {
         Project project = projectService.requireVisibleProject(projectId, actor);
         Long planningId = project.getPlanning().getId();
+        Map<Long, Integer> loads = backlog.loadBySprint(projectId);
         Map<Long, List<SprintResponse>> sprintsByRelease = sprints.findByPlanningIdOrderByStartDateAscIdAsc(planningId)
                 .stream()
-                .map(SprintResponse::from)
+                .map(sprint -> SprintResponse.from(sprint, loads.getOrDefault(sprint.getId(), 0)))
                 .collect(Collectors.groupingBy(SprintResponse::releaseId));
         return new PlanningResponse(
                 project.getId(),
@@ -101,7 +106,56 @@ public class PlanningService {
         log.info("Sprint created: id={} releaseId={} projectId={} {}..{} capacity={} by userId={}",
                 saved.getId(), releaseId, projectId, saved.getStartDate(), saved.getEndDate(), saved.getCapacity(),
                 actor.userId());
-        return SprintResponse.from(saved);
+        return SprintResponse.from(saved, 0);
+    }
+
+    /** A sprint of the project with its stories and the Ready stories that may join them (US-16). */
+    @Transactional(readOnly = true)
+    public SprintPlanResponse sprint(Long projectId, Long sprintId, AuthenticatedUser actor) {
+        Project project = projectService.requireVisibleProject(projectId, actor);
+        return sprintPlan(project, findSprint(project.getPlanning(), sprintId), actor);
+    }
+
+    /**
+     * Plans a Ready story of the project in a sprint that has not started; its tasks follow it (US-16). Who may do
+     * it is checked first, before the sprint and the story are looked up.
+     */
+    @Transactional
+    public SprintPlanResponse planItem(Long projectId, Long sprintId, Long workItemId, AuthenticatedUser actor) {
+        Sprint sprint = findSprint(lockPlanningFor(projectId, actor), sprintId);
+        sprint.requireOpenForPlanning();
+        backlog.planInSprint(projectId, workItemId, sprintId);
+        log.info("Story planned: workItemId={} sprintId={} projectId={} by userId={}",
+                workItemId, sprintId, projectId, actor.userId());
+        return sprintPlan(sprint.getPlanning().getProject(), sprint, actor);
+    }
+
+    /** Takes a story out of a sprint that has not started, back to Ready; its tasks follow it (US-16). */
+    @Transactional
+    public SprintPlanResponse unplanItem(Long projectId, Long sprintId, Long workItemId, AuthenticatedUser actor) {
+        Sprint sprint = findSprint(lockPlanningFor(projectId, actor), sprintId);
+        sprint.requireOpenForPlanning();
+        backlog.unplanFromSprint(projectId, workItemId, sprintId);
+        log.info("Story unplanned: workItemId={} sprintId={} projectId={} by userId={}",
+                workItemId, sprintId, projectId, actor.userId());
+        return sprintPlan(sprint.getPlanning().getProject(), sprint, actor);
+    }
+
+    private SprintPlanResponse sprintPlan(Project project, Sprint sprint, AuthenticatedUser actor) {
+        BacklogService.SprintStories stories = backlog.sprintStories(project.getId(), sprint.getId());
+        return new SprintPlanResponse(
+                project.getId(),
+                project.getKey(),
+                project.getName(),
+                canManage(project, actor),
+                SprintResponse.from(sprint, stories.load()),
+                stories.planned(),
+                stories.candidates());
+    }
+
+    private Sprint findSprint(Planning planning, Long sprintId) {
+        return sprints.findByIdAndPlanningId(sprintId, planning.getId())
+                .orElseThrow(() -> new NotFoundException("Sprint " + sprintId + " not found in this project"));
     }
 
     /**

@@ -97,6 +97,13 @@ public class WorkItem {
     @JoinColumn(name = "backup_id")
     private AppUser backup;
 
+    /**
+     * The sprint the item is planned in (US-16), by id: the backlog does not depend on the planning. Set exactly
+     * when the state is past READY.
+     */
+    @Column(name = "sprint_id")
+    private Long sprintId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -120,6 +127,9 @@ public class WorkItem {
         }
         this.parent = parent;
         apply(content);
+        if (type == WorkItemType.TASK) {
+            followStory();
+        }
     }
 
     /** Replaces the editable fields; type and parent never change. */
@@ -158,6 +168,54 @@ public class WorkItem {
     public void backToNew() {
         requireState(WorkItemState.READY, "go back to New");
         state = WorkItemState.NEW;
+    }
+
+    /**
+     * Ready → To do, in {@code sprint} (US-16): only a user story is planned; the caller then moves its tasks with
+     * {@link #followStory()}. Whether the sprint still takes items is the sprint's own rule.
+     */
+    public void planIn(Long sprint) {
+        Objects.requireNonNull(sprint, "sprint");
+        if (type != WorkItemType.USER_STORY) {
+            throw new ConflictException("state", "Only a user story is planned in a sprint, not " + type.label()
+                    + (type == WorkItemType.TASK ? "; a task follows its story" : ""));
+        }
+        requireState(WorkItemState.READY, "be planned in a sprint");
+        state = WorkItemState.TO_DO;
+        sprintId = sprint;
+    }
+
+    /** To do → Ready, out of {@code sprint} (US-16); the caller then moves its tasks with {@link #followStory()}. */
+    public void unplanFrom(Long sprint) {
+        if (type != WorkItemType.USER_STORY || !Objects.equals(sprintId, sprint)) {
+            throw new ConflictException("state", "This item is not a story planned in this sprint");
+        }
+        requireState(WorkItemState.TO_DO, "be taken out of its sprint");
+        state = WorkItemState.READY;
+        sprintId = null;
+    }
+
+    /**
+     * Puts a task where its story is (US-16): in the story's sprint and To do when the story is planned, back in
+     * the backlog and New when it is not. A task already started or done keeps its state.
+     */
+    public void followStory() {
+        if (type != WorkItemType.TASK) {
+            throw new IllegalStateException("Only a task follows its story");
+        }
+        Long storySprint = parent.getSprintId();
+        if (storySprint != null && state == WorkItemState.NEW) {
+            state = WorkItemState.TO_DO;
+            sprintId = storySprint;
+        } else if (storySprint == null && state == WorkItemState.TO_DO) {
+            state = WorkItemState.NEW;
+            sprintId = null;
+        }
+    }
+
+    /** Whether the item is planned in {@code sprint}. */
+    public boolean isIn(Long sprint) {
+        return sprintId != null && sprintId.equals(sprint);
     }
 
     /**
@@ -338,6 +396,10 @@ public class WorkItem {
 
     public BigDecimal getRemainingHours() {
         return remainingHours;
+    }
+
+    public Long getSprintId() {
+        return sprintId;
     }
 
     public AppUser getAssignee() {

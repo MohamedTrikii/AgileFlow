@@ -1,0 +1,129 @@
+<a class="back" [routerLink]="['/projects', id(), 'planning']">
+  <mat-icon>arrow_back</mat-icon> Back to the planning
+</a>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the sprint" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading" role="status" aria-label="Loading the sprint">
+    <mat-spinner diameter="36" />
+  </div>
+} @else if (plan(); as p) {
+  <section class="page-header header-row">
+    <div>
+      <h1>{{ p.sprint.name }} · {{ p.projectKey }}</h1>
+      <p>
+        {{ p.sprint.startDate | date: 'mediumDate' }} → {{ p.sprint.endDate | date: 'mediumDate' }}
+        <span class="state" [attr.data-state]="p.sprint.state">{{ stateLabel(p) }}</span>
+      </p>
+      @if (p.sprint.goal) {
+        <p class="goal">{{ p.sprint.goal }}</p>
+      }
+    </div>
+    <app-load-bar [load]="p.sprint.load" [capacity]="p.sprint.capacity" />
+  </section>
+
+  @if (actionError(); as message) {
+    <div class="banner error" role="alert">
+      <mat-icon>error</mat-icon>
+      <span>{{ message }}</span>
+    </div>
+  }
+  @if (p.canManage && !canPlan()) {
+    <p class="hint">This sprint has started: what it holds no longer changes.</p>
+  }
+
+  <div class="columns" cdkDropListGroup>
+    @if (canPlan()) {
+      <section class="panel column" aria-labelledby="candidates-title">
+        <h2 id="candidates-title">Ready stories</h2>
+        <ul
+          class="stories"
+          cdkDropList
+          cdkDropListData="candidates"
+          [cdkDropListDisabled]="busy()"
+          (cdkDropListDropped)="drop($event)"
+        >
+          @for (story of p.candidates; track story.id) {
+            <li class="story" cdkDrag [cdkDragData]="story">
+              <ng-container
+                *ngTemplateOutlet="storyCard; context: { $implicit: story }"
+              ></ng-container>
+              <button
+                mat-icon-button
+                type="button"
+                matTooltip="Add to the sprint"
+                [disabled]="busy()"
+                [attr.aria-label]="'Add ' + story.title + ' to the sprint'"
+                (click)="add(story)"
+              >
+                <mat-icon>arrow_forward</mat-icon>
+              </button>
+            </li>
+          } @empty {
+            <li class="empty">
+              No Ready story. The product owner marks stories Ready in the backlog.
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section class="panel column" aria-labelledby="sprint-title">
+      <h2 id="sprint-title">In this sprint</h2>
+      @if (p.stories.length === 0 && !canPlan()) {
+        <app-empty-state
+          title="No story planned"
+          message="The team lead plans Ready stories in this sprint."
+        />
+      } @else {
+        <ul
+          class="stories"
+          cdkDropList
+          cdkDropListData="sprint"
+          [cdkDropListDisabled]="!canPlan() || busy()"
+          (cdkDropListDropped)="drop($event)"
+        >
+          @for (story of p.stories; track story.id) {
+            <li class="story" cdkDrag [cdkDragData]="story" [cdkDragDisabled]="!canPlan()">
+              @if (canPlan()) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Take out of the sprint"
+                  [disabled]="busy()"
+                  [attr.aria-label]="'Take ' + story.title + ' out of the sprint'"
+                  (click)="remove(story)"
+                >
+                  <mat-icon>arrow_back</mat-icon>
+                </button>
+              }
+              <ng-container
+                *ngTemplateOutlet="storyCard; context: { $implicit: story }"
+              ></ng-container>
+            </li>
+          } @empty {
+            <li class="empty">Drag Ready stories here, or use their arrow.</li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+}
+
+<ng-template #storyCard let-story>
+  <div class="card">
+    <span class="title">{{ story.title }}</span>
+    <span class="priority" [attr.data-priority]="story.priority">{{
+      priorityLabel(story.priority)
+    }}</span>
+    @if (story.assignee; as assignee) {
+      <span class="avatar" [matTooltip]="'Assignee: ' + assignee.fullName">{{
+        initials(assignee)
+      }}</span>
+    }
+    <span class="points" [attr.aria-label]="story.storyPoints + ' story points'">{{
+      story.storyPoints
+    }}</span>
+  </div>
+</ng-template>

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** Order of a sibling group (US-11): moves, gapless ranks from 0, limits. */
 class BacklogRankingTest {
@@ -108,5 +109,27 @@ class BacklogRankingTest {
         WorkItem extra = epics.get(0);
 
         assertThatThrownBy(() -> ordered.add(extra)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void itemsAreReadFromTopToBottomEachRightAfterItsParent() {
+        Project p = new Project(new Team("Core"), new ProjectDetails("AgileFlow", "WEB", null, null, null, null));
+        WorkItem second = item(p, WorkItemType.EPIC, null, "Second epic", 1, 10L);
+        WorkItem first = item(p, WorkItemType.EPIC, null, "First epic", 0, 11L);
+        WorkItem featureB = item(p, WorkItemType.FEATURE, first, "Feature B", 1, 20L);
+        WorkItem featureA = item(p, WorkItemType.FEATURE, first, "Feature A", 0, 21L);
+        WorkItem featureC = item(p, WorkItemType.FEATURE, second, "Feature C", 0, 22L);
+
+        List<WorkItem> ordered = BacklogRanking.inBacklogOrder(List.of(featureC, second, featureB, first, featureA));
+
+        assertThat(titles(ordered)).containsExactly(
+                "First epic", "Feature A", "Feature B", "Second epic", "Feature C");
+    }
+
+    private static WorkItem item(Project p, WorkItemType type, WorkItem parent, String title, int rank, long id) {
+        WorkItem item = new WorkItem(p, type, parent, WorkItemContent.of(title, null, Priority.MUST));
+        item.placeLast(rank);
+        ReflectionTestUtils.setField(item, "id", id);
+        return item;
     }
 }

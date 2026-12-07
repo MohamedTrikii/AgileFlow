@@ -1,6 +1,7 @@
 package com.agileflow.planning.domain;
 
 import com.agileflow.common.error.BusinessRuleException;
+import com.agileflow.common.error.ConflictException;
 import com.agileflow.project.domain.Planning;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -98,6 +99,19 @@ public class Sprint implements Scheduled {
     @Override
     public String kind() {
         return "sprint";
+    }
+
+    /**
+     * Items are planned in and taken out of a sprint that has not started (US-16): once started, its content is
+     * what the team committed to.
+     *
+     * @throws ConflictException on {@code state} for an active or closed sprint
+     */
+    public void requireOpenForPlanning() {
+        if (state != SprintState.PLANNED) {
+            throw new ConflictException("state", "Sprint \"" + name + "\" is " + state
+                    + "; items are planned only in a sprint that has not started");
+        }
     }
 
     private static String goal(String rawGoal) {
