@@ -85,9 +85,53 @@ class TeamApiIntegrationTest {
                 exchange("/api/teams", HttpMethod.POST, Map.of("name", "core platform"), admin);
         assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
-        ResponseEntity<JsonNode> list = exchange("/api/teams", HttpMethod.GET, null, pm);
+        ResponseEntity<JsonNode> list = exchange("/api/teams", HttpMethod.GET, null, admin);
         assertThat(list.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(list.getBody()).hasSize(1);
+    }
+
+    @Test
+    void aUserSeesOnlyTheTeamsTheyBelongTo() {
+        Team core = new Team("Core");
+        core.addMember(pm, ProjectRole.PROJECT_MANAGER);
+        core.addMember(dev, ProjectRole.DEVELOPER);
+        teams.saveAndFlush(core);
+        Team web = new Team("Web");
+        web.addMember(lead, ProjectRole.TEAM_LEAD);
+        teams.saveAndFlush(web);
+
+        assertThat(exchange("/api/teams", HttpMethod.GET, null, dev).getBody())
+                .extracting(team -> team.get("name").asText())
+                .containsExactly("Core");
+        assertThat(exchange("/api/teams", HttpMethod.GET, null, admin).getBody())
+                .extracting(team -> team.get("name").asText())
+                .containsExactly("Core", "Web");
+        assertThat(exchange("/api/teams", HttpMethod.GET, null, po).getBody()).isEmpty();
+    }
+
+    @Test
+    void teamDetailsAndMembersAreRefusedToUsersOutsideTheTeam() {
+        Team core = new Team("Core");
+        core.addMember(dev, ProjectRole.DEVELOPER);
+        long coreId = teams.saveAndFlush(core).getId();
+        Team web = new Team("Web");
+        web.addMember(lead, ProjectRole.TEAM_LEAD);
+        long webId = teams.saveAndFlush(web).getId();
+
+        ResponseEntity<JsonNode> otherTeam = exchange("/api/teams/" + webId, HttpMethod.GET, null, dev);
+        assertThat(otherTeam.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(otherTeam.getBody().toString()).doesNotContain("lead@agileflow.io");
+        assertThat(exchange("/api/teams/" + webId + "/members", HttpMethod.GET, null, dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+
+        assertThat(exchange("/api/teams/" + coreId, HttpMethod.GET, null, dev).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(exchange("/api/teams/" + coreId + "/members", HttpMethod.GET, null, dev).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(exchange("/api/teams/" + webId + "/members", HttpMethod.GET, null, admin).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(exchange("/api/teams/999999", HttpMethod.GET, null, admin).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test
