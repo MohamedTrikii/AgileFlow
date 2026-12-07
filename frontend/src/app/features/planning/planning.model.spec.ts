@@ -1,8 +1,10 @@
 import {
   addRelease,
   addSprint,
+  expectedOutcome,
   isOpenForPlanning,
   loadGauge,
+  outcomeLabel,
   Release,
   Sprint,
   SprintPlan,
@@ -116,5 +118,29 @@ describe('start blocker (US-17)', () => {
   it('counts stories in words', () => {
     expect(storiesLabel(1)).toBe('1 story');
     expect(storiesLabel(3)).toBe('3 stories');
+  });
+});
+
+describe('sprint outcome (US-18)', () => {
+  const story = (storyPoints: number, state: WorkItem['state']) =>
+    ({ storyPoints, state }) as WorkItem;
+
+  it('counts what is done and what goes back, as the server will', () => {
+    const plan = {
+      stories: [story(5, 'DONE'), story(3, 'IN_PROGRESS'), story(2, 'IN_REVIEW')],
+    } as unknown as SprintPlan;
+
+    expect(expectedOutcome(plan)).toEqual({
+      doneStories: 1,
+      donePoints: 5,
+      returnedStories: 2,
+      returnedPoints: 5,
+    });
+  });
+
+  it('reads the outcome in words', () => {
+    expect(
+      outcomeLabel({ doneStories: 1, donePoints: 5, returnedStories: 2, returnedPoints: 5 }),
+    ).toBe('1 story (5 points) done, 2 stories (5 points) back to the backlog.');
   });
 });
