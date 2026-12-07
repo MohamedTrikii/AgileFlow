@@ -3,7 +3,9 @@ package com.agileflow.common.error;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
 import com.agileflow.identity.application.InvalidCredentialsException;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -49,9 +51,27 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), req, fieldOf(ex.getField(), ex.getMessage()));
     }
 
+    /**
+     * A body that cannot be read, or a parameter of the wrong type. When a field holds a value of the wrong type (a
+     * date that does not exist, a decimal where a whole number is expected), the error names that field; the value
+     * itself is never echoed back.
+     */
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiError> unreadable(Exception ex, HttpServletRequest req) {
-        return build(HttpStatus.BAD_REQUEST, "Malformed request", req, List.of());
+        return build(HttpStatus.BAD_REQUEST, "Malformed request", req, unreadableField(ex));
+    }
+
+    private static List<ApiError.FieldError> unreadableField(Exception ex) {
+        if (ex.getCause() instanceof MismatchedInputException mismatch && !mismatch.getPath().isEmpty()) {
+            String field = mismatch.getPath().stream()
+                    .map(reference -> reference.getFieldName() != null
+                            ? reference.getFieldName()
+                            : "[" + reference.getIndex() + "]")
+                    .collect(Collectors.joining("."))
+                    .replace(".[", "[");
+            return List.of(new ApiError.FieldError(field, "Invalid value"));
+        }
+        return List.of();
     }
 
     /** Same answer for unknown email, wrong password and deactivated account (no account enumeration). */
@@ -87,7 +107,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConflictException.class)
     ResponseEntity<ApiError> conflict(ConflictException ex, HttpServletRequest req) {
-        return build(HttpStatus.CONFLICT, ex.getMessage(), req, fieldOf(ex.getField(), ex.getMessage()));
+        return build(HttpStatus.CONFLICT, ex.getMessage(), req, ex.getFieldErrors());
     }
 
     /** Safety net for a unique constraint hit concurrently, after the service-level check passed. */

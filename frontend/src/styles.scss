@@ -111,3 +111,15 @@ body {
   color: var(--af-danger);
   font-size: 0.9rem;
 }
+
+.banner.success {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--af-status-active) 28%, transparent);
+  background: color-mix(in srgb, var(--af-status-active) 8%, white);
+  color: var(--af-status-active);
+  font-size: 0.9rem;
+}

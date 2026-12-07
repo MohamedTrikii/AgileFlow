@@ -20,8 +20,12 @@ public record WorkItemResponse(
         @Schema(example = "5", description = "User stories only") Integer storyPoints,
         @Schema(description = "User stories only") String acceptanceCriteria,
         @Schema(example = "6", description = "Tasks only") BigDecimal remainingHours,
+        @Schema(example = "0", description = "Position among the items with the same parent, from 0") int rank,
+        @Schema(description = "Stories and tasks only; null when nobody is assigned (US-19)") PersonResponse assignee,
+        @Schema(description = "Stories and tasks only; takes over from the assignee (US-19)") PersonResponse backup,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        @Schema(description = "When the item reached Done (US-22); null before") Instant doneAt) {
 
     public static WorkItemResponse from(WorkItem item) {
         return new WorkItemResponse(
@@ -35,7 +39,11 @@ public record WorkItemResponse(
                 item.getStoryPoints(),
                 item.getAcceptanceCriteria(),
                 item.getRemainingHours(),
+                item.getRank(),
+                PersonResponse.from(item.getAssignee()),
+                PersonResponse.from(item.getBackup()),
                 item.getCreatedAt(),
-                item.getUpdatedAt());
+                item.getUpdatedAt(),
+                item.getDoneAt());
     }
 }

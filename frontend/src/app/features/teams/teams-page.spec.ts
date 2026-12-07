@@ -93,4 +93,47 @@ describe('TeamsPage', () => {
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Delivery');
   });
+
+  it('shows the error with a retry that loads the teams again', () => {
+    const fixture = TestBed.createComponent(TeamsPage);
+    fixture.detectChanges();
+    http
+      .expectOne(`${environment.apiUrl}/teams`)
+      .flush({ message: 'Server down' }, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('Could not load the teams');
+    page.querySelector<HTMLButtonElement>('app-error-state button')?.click();
+
+    http.expectOne(`${environment.apiUrl}/teams`).flush([]);
+  });
+
+  it('asks an admin to create the first team when there is none', () => {
+    const fixture = TestBed.createComponent(TeamsPage);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/teams`).flush([]);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No teams yet');
+  });
+
+  it('tells a user in no team that they are not in a team yet, without the create form', () => {
+    sessionStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        accessToken: 'jwt',
+        expiresAt: Date.now() + 60_000,
+        user: { id: 5, email: 'dev@agileflow.io', fullName: 'Karim', roles: ['OPERATOR'] },
+      }),
+    );
+    const fixture = TestBed.createComponent(TeamsPage);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/teams`).flush([]);
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('You are not in a team yet');
+    expect(page.querySelector('form')).toBeNull();
+  });
 });

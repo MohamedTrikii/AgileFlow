@@ -26,7 +26,7 @@
         @if (form.controls.name.hasError('required')) {
           <mat-error>Team name is required</mat-error>
         } @else if (form.controls.name.hasError('maxlength')) {
-          <mat-error>Team name must be at most 100 characters</mat-error>
+          <mat-error>Team name must be at most {{ teamNameMax }} characters</mat-error>
         } @else if (form.controls.name.getError('server'); as msg) {
           <mat-error>{{ msg }}</mat-error>
         }
@@ -49,16 +49,16 @@
     <p>Loading teams…</p>
   </div>
 } @else if (loadError(); as message) {
-  <div class="panel state-box" role="alert">
-    <mat-icon class="state-icon danger">error_outline</mat-icon>
-    <p>{{ message }}</p>
-    <button mat-stroked-button type="button" (click)="loadTeams()">Retry</button>
-  </div>
+  <app-error-state title="Could not load the teams" [message]="message" (retry)="loadTeams()" />
 } @else if (teams().length === 0) {
-  <div class="panel state-box">
-    <mat-icon class="state-icon">groups</mat-icon>
-    <p>No teams have been created yet.</p>
-  </div>
+  @if (isAdmin()) {
+    <app-empty-state title="No teams yet" message="Create the first team with the form above." />
+  } @else {
+    <app-empty-state
+      title="You are not in a team yet"
+      message="An administrator or a team's project manager adds you to a team."
+    />
+  }
 } @else {
   <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
     @for (team of teams(); track team.id) {

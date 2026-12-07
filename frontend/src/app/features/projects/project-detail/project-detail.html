@@ -17,6 +17,15 @@
       <a mat-flat-button [routerLink]="['/projects', p.id, 'backlog']"
         ><mat-icon>format_list_bulleted</mat-icon> Backlog</a
       >
+      <a mat-stroked-button data-action="planning" [routerLink]="['/projects', p.id, 'planning']"
+        ><mat-icon>event</mat-icon> Planning</a
+      >
+      <a mat-stroked-button data-action="board" [routerLink]="['/projects', p.id, 'board']"
+        ><mat-icon>view_kanban</mat-icon> Board</a
+      >
+      <a mat-stroked-button data-action="dashboard" [routerLink]="['/projects', p.id, 'dashboard']"
+        ><mat-icon>insights</mat-icon> Dashboard</a
+      >
       @if (p.canManage) {
         <a mat-stroked-button data-action="edit" [routerLink]="['/projects', p.id, 'edit']"
           ><mat-icon>edit</mat-icon> Edit</a

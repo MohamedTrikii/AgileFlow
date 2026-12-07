@@ -58,4 +58,12 @@ describe('ProjectDetail', () => {
     expect(el.querySelector('[data-action="delete"]')).toBeNull();
     expect(el.textContent).toContain('Backlog');
   });
+
+  it('links every member to the planning of the project (US-14)', () => {
+    const el = render(project(false));
+
+    expect(el.querySelector('[data-action="planning"]')?.getAttribute('href')).toBe(
+      '/projects/7/planning',
+    );
+  });
 });

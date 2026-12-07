@@ -13,4 +13,8 @@ public record BacklogResponse(
         boolean canEdit,
         @Schema(description = "Whether the caller may create and edit tasks: any team member (US-09)")
         boolean canEditTasks,
+        @Schema(description = "Whether the caller may assign stories and tasks: the team lead or an administrator")
+        boolean canAssign,
+        @Schema(description = "The team's active members by name: who may be assigned (US-19)")
+        List<PersonResponse> members,
         List<WorkItemResponse> items) {}

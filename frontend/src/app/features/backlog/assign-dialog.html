@@ -1,0 +1,61 @@
+<h2 mat-dialog-title>{{ heading }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <mat-dialog-content class="flex flex-col gap-2">
+    <p class="m-0 mb-2 text-sm text-[var(--af-muted)]">{{ data.item.title }}</p>
+    @if (formError(); as message) {
+      <p class="banner error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Assignee</mat-label>
+      <mat-select formControlName="assigneeId">
+        <mat-option [value]="null">Nobody</mat-option>
+        @for (choice of choices; track choice.id) {
+          <mat-option [value]="choice.id">
+            {{ choice.fullName }}
+            @if (choice.former) {
+              <span class="text-[var(--af-danger)]"> · no longer in the team</span>
+            }
+          </mat-option>
+        }
+      </mat-select>
+      <mat-hint>Works on the item and moves it on the board.</mat-hint>
+      @if (form.controls.assigneeId.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Backup</mat-label>
+      <mat-select formControlName="backupId">
+        <mat-option [value]="null">Nobody</mat-option>
+        @for (choice of backupChoices(); track choice.id) {
+          <mat-option [value]="choice.id">
+            {{ choice.fullName }}
+            @if (choice.former) {
+              <span class="text-[var(--af-danger)]"> · no longer in the team</span>
+            }
+          </mat-option>
+        }
+      </mat-select>
+      <mat-hint>Takes over when the assignee is away.</mat-hint>
+      @if (form.controls.backupId.getError('server'); as msg) {
+        <mat-error>{{ msg }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Cancel</button>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <mat-spinner diameter="18" />
+      }
+      Save
+    </button>
+  </mat-dialog-actions>
+</form>

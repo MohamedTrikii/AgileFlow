@@ -36,13 +36,13 @@ public class TeamController {
         this.teamService = teamService;
     }
 
-    /** Lists all teams with summary leadership info. */
+    /** Lists the teams the caller may see, with summary leadership info. */
     @GetMapping
-    @Operation(summary = "List teams", description = "Returns all teams ordered by name.")
+    @Operation(summary = "List teams", description = "Administrators get every team, others only their own, by name.")
     @ApiResponse(responseCode = "200", description = "Teams listed")
     @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    public List<TeamSummaryResponse> listTeams() {
-        return teamService.listTeams();
+    public List<TeamSummaryResponse> listTeams(@AuthenticationPrincipal Jwt jwt) {
+        return teamService.listTeams(AuthenticatedUser.from(jwt));
     }
 
     /** Creates a new team (ADMIN only). */
@@ -62,18 +62,20 @@ public class TeamController {
     @GetMapping("/{teamId}")
     @Operation(summary = "Get team details", description = "Returns a team, its members, and missing required project roles.")
     @ApiResponse(responseCode = "200", description = "Team found")
+    @ApiResponse(responseCode = "403", description = "Not a member of this team", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "Team not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    public TeamDetailResponse getTeam(@PathVariable Long teamId) {
-        return teamService.getTeam(teamId);
+    public TeamDetailResponse getTeam(@PathVariable Long teamId, @AuthenticationPrincipal Jwt jwt) {
+        return teamService.getTeam(teamId, AuthenticatedUser.from(jwt));
     }
 
     /** Lists members of a team. */
     @GetMapping("/{teamId}/members")
     @Operation(summary = "List team members", description = "Returns all members of the team with their project roles.")
     @ApiResponse(responseCode = "200", description = "Members listed")
+    @ApiResponse(responseCode = "403", description = "Not a member of this team", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "Team not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    public List<TeamMemberResponse> listMembers(@PathVariable Long teamId) {
-        return teamService.listMembers(teamId);
+    public List<TeamMemberResponse> listMembers(@PathVariable Long teamId, @AuthenticationPrincipal Jwt jwt) {
+        return teamService.listMembers(teamId, AuthenticatedUser.from(jwt));
     }
 
     /** Lists active users not yet in the team for member assignment. */

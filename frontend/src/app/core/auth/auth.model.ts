@@ -20,3 +20,9 @@ export interface Session {
   expiresAt: number;
   user: UserSummary;
 }
+
+/** Account limits; the backend defines the same ones on AppUser and stays the authority. */
+export const EMAIL_MAX = 254;
+export const FULL_NAME_MAX = 120;
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 128;

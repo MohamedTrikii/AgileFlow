@@ -1,0 +1,98 @@
+<a class="back" [routerLink]="['/projects', id()]">
+  <mat-icon>arrow_back</mat-icon> Back to the project
+</a>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the planning" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading" role="status" aria-label="Loading the planning">
+    <mat-spinner diameter="36" />
+  </div>
+} @else if (planning(); as p) {
+  <section class="page-header header-row">
+    <div>
+      <h1>Planning · {{ p.projectKey }}</h1>
+      <p>{{ p.projectName }} — releases and their sprints, by start date.</p>
+    </div>
+    @if (p.canManage) {
+      <button mat-flat-button type="button" data-action="new-release" (click)="createRelease()">
+        <mat-icon>add</mat-icon> New release
+      </button>
+    }
+  </section>
+
+  @if (p.releases.length === 0) {
+    <app-empty-state
+      title="No release yet"
+      [message]="
+        p.canManage
+          ? 'A release groups the sprints that deliver a version of the product.'
+          : 'The team lead has not planned any release yet.'
+      "
+    >
+      @if (p.canManage) {
+        <button mat-flat-button type="button" (click)="createRelease()">
+          <mat-icon>add</mat-icon> Create the first release
+        </button>
+      }
+    </app-empty-state>
+  } @else {
+    <ol class="releases">
+      @for (r of p.releases; track r.id) {
+        <li class="panel release">
+          <div class="release-head">
+            <mat-icon aria-hidden="true">flag</mat-icon>
+            <div class="release-main">
+              <h2>{{ r.name }}</h2>
+              <p>{{ r.startDate | date: 'mediumDate' }} → {{ r.endDate | date: 'mediumDate' }}</p>
+            </div>
+            <span class="weeks">{{ weeksLabel(r.weeks) }}</span>
+            @if (p.canManage) {
+              <button
+                mat-stroked-button
+                type="button"
+                data-action="new-sprint"
+                [attr.aria-label]="'New sprint in ' + r.name"
+                (click)="createSprint(r)"
+              >
+                <mat-icon>add</mat-icon> New sprint
+              </button>
+            }
+          </div>
+
+          @if (r.sprints.length === 0) {
+            <p class="no-sprint">No sprint in this release yet.</p>
+          } @else {
+            <ul class="sprints" [attr.aria-label]="'Sprints of ' + r.name">
+              @for (s of r.sprints; track s.id) {
+                <li class="sprint">
+                  <div class="sprint-main">
+                    <h3>
+                      <a [routerLink]="['/projects', id(), 'sprints', s.id]">{{ s.name }}</a>
+                    </h3>
+                    <p>
+                      {{ s.startDate | date: 'mediumDate' }} → {{ s.endDate | date: 'mediumDate' }}
+                    </p>
+                    @if (s.goal) {
+                      <p class="goal">{{ s.goal }}</p>
+                    }
+                  </div>
+                  @if (s.state === 'CLOSED') {
+                    <span class="capacity delivered"
+                      >{{ s.load }} of {{ s.capacity }} pts delivered</span
+                    >
+                  } @else {
+                    <span class="capacity" [class.over]="s.load > s.capacity"
+                      >{{ s.load }} / {{ s.capacity }} pts</span
+                    >
+                  }
+                  <span class="state" [attr.data-state]="s.state">{{ stateLabel(s) }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ol>
+  }
+}

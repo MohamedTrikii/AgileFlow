@@ -1,8 +1,10 @@
 package com.agileflow.project.domain;
 
 import com.agileflow.common.error.BusinessRuleException;
+import com.agileflow.identity.domain.AppUser;
 import com.agileflow.team.domain.ProjectRole;
 import com.agileflow.team.domain.Team;
+import com.agileflow.team.domain.TeamMember;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,6 +24,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * A project of one team (US-05). Owns its invariants: a normalised name and key, an end date not
@@ -117,6 +120,19 @@ public class Project {
     /** Whether the user is the product owner of this project's team (owns its backlog, US-07). */
     public boolean hasProductOwner(Long userId) {
         return team.holds(userId, ProjectRole.PRODUCT_OWNER);
+    }
+
+    /** Whether the user is the team lead of this project's team (plans its releases, US-14). */
+    public boolean hasTeamLead(Long userId) {
+        return team.holds(userId, ProjectRole.TEAM_LEAD);
+    }
+
+    /**
+     * The user, if an active member of this project's team: who may be given work (US-19). Empty for an unknown
+     * user, someone outside the team or a deactivated account alike.
+     */
+    public Optional<AppUser> activeMember(Long userId) {
+        return team.findMemberByUserId(userId).map(TeamMember::getUser).filter(AppUser::isActive);
     }
 
     /** Whether the user may see this project: a member of its team. */

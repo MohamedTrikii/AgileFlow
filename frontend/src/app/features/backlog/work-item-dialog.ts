@@ -20,6 +20,7 @@ import {
   ACCEPTANCE_CRITERIA_MAX,
   DESCRIPTION_MAX,
   isHalfHourStep,
+  MAX_READY_POINTS,
   Priority,
   REMAINING_HOURS_MAX,
   REMAINING_HOURS_STEP,
@@ -33,6 +34,11 @@ import {
   WorkItemType,
 } from './backlog.model';
 import { BacklogService } from './backlog.service';
+
+/** Required, and spaces alone do not count (the server trims them away). */
+function notBlank(control: AbstractControl<string>): ValidationErrors | null {
+  return control.value.trim() ? null : { required: true };
+}
 
 /** A number of hours must be a whole number of half hours. */
 function halfHourStep(control: AbstractControl<number | null>): ValidationErrors | null {
@@ -77,11 +83,16 @@ export class WorkItemDialog {
     this.data.mode === 'edit' ? this.data.item.type : this.data.type;
   /** Story points and acceptance criteria only exist on a user story (US-08). */
   protected readonly isStory = this.itemType === 'USER_STORY';
+  /** A story past New keeps meeting the Definition of Ready (US-13): the form does not offer to break it. */
+  protected readonly keepsReady = this.isStory && (this.initial?.state ?? 'NEW') !== 'NEW';
   /** Remaining hours only exist on a task, where they are required (US-09). */
   protected readonly isTask = this.itemType === 'TASK';
 
   protected readonly priorities = PRIORITIES;
-  protected readonly storyPoints = STORY_POINTS;
+  protected readonly storyPoints = this.keepsReady
+    ? STORY_POINTS.filter((points) => points <= MAX_READY_POINTS)
+    : STORY_POINTS;
+  protected readonly maxReadyPoints = MAX_READY_POINTS;
   protected readonly limits = {
     titleMin: TITLE_MIN,
     titleMax: TITLE_MAX,
@@ -114,10 +125,14 @@ export class WorkItemDialog {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    storyPoints: new FormControl<number | null>(this.initial?.storyPoints ?? null),
+    storyPoints: new FormControl<number | null>(this.initial?.storyPoints ?? null, {
+      validators: this.keepsReady ? [Validators.required] : [],
+    }),
     acceptanceCriteria: new FormControl(this.initial?.acceptanceCriteria ?? '', {
       nonNullable: true,
-      validators: [Validators.maxLength(ACCEPTANCE_CRITERIA_MAX)],
+      validators: this.keepsReady
+        ? [notBlank, Validators.maxLength(ACCEPTANCE_CRITERIA_MAX)]
+        : [Validators.maxLength(ACCEPTANCE_CRITERIA_MAX)],
     }),
     remainingHours: new FormControl<number | null>(this.initial?.remainingHours ?? null, {
       validators: this.isTask

@@ -30,17 +30,6 @@
   color: var(--af-muted);
 }
 
-.state-icon {
-  font-size: 2rem;
-  width: 2rem;
-  height: 2rem;
-  color: var(--af-primary);
-
-  &.danger {
-    color: var(--af-danger);
-  }
-}
-
 .status-badge {
   display: inline-block;
   padding: 0.3rem 0.85rem;
