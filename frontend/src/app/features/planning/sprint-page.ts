@@ -122,7 +122,11 @@ export class SprintPage implements OnInit {
     }
   }
 
-  /** One change at a time; the page shows the server's answer, which holds the new load. */
+  /**
+   * One change at a time; the page shows the server's answer, which holds the new load. After a refusal the
+   * page reloads the sprint: someone may have changed it meanwhile (the product owner sent the story back to
+   * New, the sprint was started), and the lists must show what is really there.
+   */
   private change(request: Observable<SprintPlan>, failure: string): void {
     if (this.busy()) {
       return;
@@ -131,7 +135,18 @@ export class SprintPage implements OnInit {
     this.actionError.set(null);
     request.pipe(finalize(() => this.busy.set(false))).subscribe({
       next: (plan) => this.plan.set(plan),
-      error: (err: unknown) => this.actionError.set(`${failure}: ${errorMessage(err)}`),
+      error: (err: unknown) => {
+        this.actionError.set(`${failure}: ${errorMessage(err)}`);
+        this.refresh();
+      },
+    });
+  }
+
+  /** Reloads the sprint without the loading state; on failure the page keeps what it shows. */
+  private refresh(): void {
+    this.service.sprint(this.projectId(), Number(this.sprintId())).subscribe({
+      next: (plan) => this.plan.set(plan),
+      error: () => undefined,
     });
   }
 
