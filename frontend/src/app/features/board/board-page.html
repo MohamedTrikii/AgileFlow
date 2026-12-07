@@ -1,0 +1,107 @@
+<a class="back" [routerLink]="['/projects', id()]">
+  <mat-icon>arrow_back</mat-icon> Back to the project
+</a>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the board" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading" role="status" aria-label="Loading the board">
+    <mat-spinner diameter="36" />
+  </div>
+} @else if (board(); as b) {
+  @if (b.sprint; as sprint) {
+    <section class="page-header header-row">
+      <div>
+        <h1>Board · {{ b.projectKey }}</h1>
+        <p>
+          {{ sprint.name }} · {{ sprint.startDate | date: 'mediumDate' }} →
+          {{ sprint.endDate | date: 'mediumDate' }}
+        </p>
+        @if (sprint.goal) {
+          <p class="goal">{{ sprint.goal }}</p>
+        }
+      </div>
+      <div class="header-actions">
+        <app-load-bar [load]="sprint.load" [capacity]="sprint.capacity" />
+        <button
+          mat-stroked-button
+          type="button"
+          data-action="refresh"
+          [disabled]="refreshing()"
+          (click)="refresh()"
+        >
+          <mat-icon>refresh</mat-icon> Refresh
+        </button>
+      </div>
+    </section>
+
+    @if (refreshError(); as message) {
+      <div class="banner error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    <div class="board">
+      @for (column of columns(); track column.state) {
+        <section class="column" [attr.data-column]="column.state" [attr.aria-label]="column.title">
+          <h2>
+            {{ column.title }} <span class="count">{{ column.cards.length }}</span>
+          </h2>
+          <ul class="cards">
+            @for (card of column.cards; track card.item.id) {
+              <li
+                class="card"
+                [class.task]="card.item.type === 'TASK'"
+                [attr.data-card]="card.item.id"
+              >
+                <div class="card-head">
+                  <span class="type">{{ typeLabel(card.item) }}</span>
+                  @if (card.item.type === 'USER_STORY') {
+                    <span
+                      class="points"
+                      [attr.aria-label]="card.item.storyPoints + ' story points'"
+                      >{{ card.item.storyPoints }}</span
+                    >
+                  } @else {
+                    <span class="hours">{{ card.item.remainingHours }} h</span>
+                  }
+                </div>
+                <p class="title">{{ card.item.title }}</p>
+                @if (card.storyTitle) {
+                  <p class="story">{{ card.storyTitle }}</p>
+                }
+                <div class="card-foot">
+                  @if (card.item.assignee; as assignee) {
+                    <span
+                      class="avatar"
+                      [matTooltip]="'Assignee: ' + assignee.fullName"
+                      [attr.aria-label]="'Assigned to ' + assignee.fullName"
+                      >{{ initials(assignee) }}</span
+                    >
+                  } @else {
+                    <span class="unassigned">Unassigned</span>
+                  }
+                </div>
+              </li>
+            } @empty {
+              <li class="empty">Nothing here.</li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  } @else {
+    <section class="page-header">
+      <h1>Board · {{ b.projectKey }}</h1>
+    </section>
+    <app-empty-state
+      title="No active sprint"
+      message="The board shows the active sprint. The team lead starts a sprint from the planning."
+    >
+      <a mat-flat-button [routerLink]="['/projects', id(), 'planning']">
+        <mat-icon>event_note</mat-icon> Open the planning
+      </a>
+    </app-empty-state>
+  }
+}
