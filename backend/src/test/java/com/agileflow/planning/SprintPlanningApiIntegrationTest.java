@@ -455,4 +455,24 @@ class SprintPlanningApiIntegrationTest {
 
         assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
+
+    @Test
+    void onlyTheTeamLeadOrAnAdminStartsASprint() {
+        plan(sprint1, ready5, lead);
+        for (AppUser actor : List.of(dev, po, outsider)) {
+            assertThat(start(sprint1, actor).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(sprints.findById(sprint1.getId()).orElseThrow().isActive()).isFalse();
+        assertThat(start(sprint1, admin).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void aSprintIsOnlyStartedThroughItsOwnProject() {
+        String unknown = "/api/projects/" + project.getId() + "/sprints/999999/start";
+
+        assertThat(call(HttpMethod.POST, unknown, null, dev).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, unknown, null, lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(start(otherSprint, lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(sprints.findById(otherSprint.getId()).orElseThrow().isActive()).isFalse();
+    }
 }
