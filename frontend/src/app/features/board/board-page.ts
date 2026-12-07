@@ -68,6 +68,11 @@ export class BoardPage implements OnInit {
   protected readonly refreshing = signal(false);
   /** A move is on its way to the server: no other move starts meanwhile. */
   protected readonly moving = signal(false);
+  /**
+   * A refresh or a move is on its way: neither starts while the other runs, so an older board never replaces the
+   * one a move answered.
+   */
+  protected readonly busy = computed(() => this.moving() || this.refreshing());
 
   protected readonly columns = computed(() => columns(this.board()?.cards ?? []));
   protected readonly initials = initials;
@@ -98,7 +103,7 @@ export class BoardPage implements OnInit {
    * reloaded so it shows the item where it really is (moved meanwhile by its backup, for instance).
    */
   protected move(card: BoardCard, move: BoardMove): void {
-    if (this.moving()) {
+    if (this.busy()) {
       return;
     }
     this.moving.set(true);
@@ -110,10 +115,11 @@ export class BoardPage implements OnInit {
         next: (board) => this.board.set(board),
         error: (err: unknown) => {
           this.refreshError.set(`The card was not moved: ${errorMessage(err)}`);
-          this.service.board(Number(this.id())).subscribe({
-            next: (board) => this.board.set(board),
-            error: () => undefined,
-          });
+          this.refreshing.set(true);
+          this.service
+            .board(Number(this.id()))
+            .pipe(finalize(() => this.refreshing.set(false)))
+            .subscribe({ next: (board) => this.board.set(board), error: () => undefined });
         },
       });
   }
@@ -124,7 +130,7 @@ export class BoardPage implements OnInit {
 
   /** Reloads the board in place; on failure the board stays as it was, with the reason above it. */
   protected refresh(): void {
-    if (this.refreshing()) {
+    if (this.busy()) {
       return;
     }
     this.refreshing.set(true);

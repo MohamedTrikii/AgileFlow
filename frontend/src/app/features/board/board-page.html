@@ -27,7 +27,7 @@
           mat-stroked-button
           type="button"
           data-action="refresh"
-          [disabled]="refreshing()"
+          [disabled]="busy()"
           (click)="refresh()"
         >
           <mat-icon>refresh</mat-icon> Refresh
@@ -64,7 +64,7 @@
                 [attr.data-card]="card.item.id"
                 cdkDrag
                 [cdkDragData]="card"
-                [cdkDragDisabled]="!card.canMove || moving()"
+                [cdkDragDisabled]="!card.canMove || busy()"
               >
                 <div class="card-head">
                   <span class="type">{{ typeLabel(card.item) }}</span>
@@ -100,7 +100,7 @@
                           mat-icon-button
                           type="button"
                           data-action="back"
-                          [disabled]="moving()"
+                          [disabled]="busy()"
                           [attr.aria-label]="
                             'Move ' + card.item.title + ' back to ' + columnTitle(target)
                           "
@@ -115,7 +115,7 @@
                           mat-icon-button
                           type="button"
                           data-action="forward"
-                          [disabled]="moving()"
+                          [disabled]="busy()"
                           [attr.aria-label]="
                             'Move ' + card.item.title + ' to ' + columnTitle(target)
                           "
