@@ -1,6 +1,7 @@
 package com.agileflow.backlog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.agileflow.TestcontainersConfiguration;
 import com.agileflow.backlog.domain.Priority;
@@ -28,12 +29,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /** US-19 end to end against PostgreSQL and the real Flyway migrations. */
 @Import(TestcontainersConfiguration.class)
@@ -57,6 +60,9 @@ class AssignmentApiIntegrationTest {
 
     @Autowired
     JwtTokenIssuer issuer;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     AppUser lead;
     AppUser po;
@@ -218,5 +224,70 @@ class AssignmentApiIntegrationTest {
     @Test
     void anAdministratorAssignsToo() {
         assertThat(assign(project, story, pair(dev, null), admin).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    // --- Step 6: security ---
+
+    @Test
+    void onlyTheTeamLeadOrAnAdminAssignsAndARefusalChangesNothing() {
+        assign(project, story, pair(dev, po), lead);
+
+        for (AppUser actor : new AppUser[] {dev, po, outsider}) {
+            ResponseEntity<JsonNode> refused = assign(project, story, pair(lead, null), actor);
+            assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(reload(story).getAssignee().getId()).isEqualTo(dev.getId());
+        assertThat(reload(story).getBackup().getId()).isEqualTo(po.getId());
+    }
+
+    @Test
+    void theRefusalComesBeforeTheItemIsLookedUp() {
+        String unknownItem = "/api/projects/" + project.getId() + "/work-items/999999/assignment";
+
+        assertThat(call(HttpMethod.PUT, unknownItem, pair(dev, null), dev).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.PUT, unknownItem, pair(dev, null), lead).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void anItemIsOnlyAssignedThroughItsOwnProject() {
+        assertThat(assign(otherProject, story, pair(dev, null), lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.PUT, "/api/projects/999999/work-items/" + story.getId() + "/assignment",
+                pair(dev, null), lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(reload(story).getAssignee()).isNull();
+    }
+
+    @Test
+    void onlyTheAssigneeAndTheBackupAreReadFromTheBody() {
+        Map<String, Object> body = pair(dev, null);
+        body.put("state", "DONE");
+        body.put("title", "Hijacked");
+        body.put("projectId", otherProject.getId());
+
+        ResponseEntity<JsonNode> assigned = assign(project, story, body, lead);
+
+        assertThat(assigned.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(assigned.getBody().get("state").asText()).isEqualTo("NEW");
+        assertThat(assigned.getBody().get("title").asText()).isEqualTo("Plan a sprint");
+    }
+
+    @Test
+    void anAnonymousCallIsRefused() {
+        ResponseEntity<JsonNode> anonymous = http.exchange(
+                "/api/projects/" + project.getId() + "/work-items/" + story.getId() + "/assignment",
+                HttpMethod.PUT, new HttpEntity<>(pair(dev, null)), JsonNode.class);
+
+        assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void theDatabaseKeepsTheBackupApartFromTheAssigneeAndOffEpics() {
+        assertThatThrownBy(() -> jdbc.update("update work_item set assignee_id = ?, backup_id = ? where id = ?",
+                dev.getId(), dev.getId(), story.getId())).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update work_item set backup_id = ? where id = ?",
+                po.getId(), story.getId())).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("update work_item set assignee_id = ? where id = ?",
+                dev.getId(), epic.getId())).isInstanceOf(DataIntegrityViolationException.class);
     }
 }
