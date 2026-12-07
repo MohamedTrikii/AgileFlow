@@ -127,6 +127,11 @@ public class Team {
                 .anyMatch(m -> sameUser(m.getUser(), user) && m.getProjectRole() == role);
     }
 
+    /** Whether the user belongs to this team, whatever their project role. */
+    public boolean isMember(Long userId) {
+        return userId != null && findMemberByUserId(userId).isPresent();
+    }
+
     public boolean isProjectManager(Long userId) {
         return holds(userId, ProjectRole.PROJECT_MANAGER);
     }
