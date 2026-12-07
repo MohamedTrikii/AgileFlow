@@ -464,6 +464,27 @@ class SprintPlanningApiIntegrationTest {
         assertConflictOnState(close(sprint1, lead));
     }
 
+    @Test
+    void onlyTheTeamLeadOrAnAdminClosesAndARefusalMovesNothing() {
+        WorkItem three = activeSprintHalfDone();
+
+        for (AppUser actor : List.of(dev, po, outsider)) {
+            assertThat(close(sprint1, actor).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(sprints.findById(sprint1.getId()).orElseThrow().isActive()).isTrue();
+        assertThat(reload(three).getState()).isEqualTo(WorkItemState.IN_PROGRESS);
+        assertThat(close(sprint1, admin).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void aSprintIsOnlyClosedThroughItsOwnProject() {
+        String unknown = "/api/projects/" + project.getId() + "/sprints/999999/close";
+
+        assertThat(call(HttpMethod.POST, unknown, null, dev).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, unknown, null, lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(close(otherSprint, lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
     // --- Step 6: security ---
 
     @Test
