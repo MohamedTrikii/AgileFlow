@@ -1,4 +1,12 @@
-import { addRelease, addSprint, Release, Sprint, weeksLabel } from './planning.model';
+import {
+  addRelease,
+  addSprint,
+  isOpenForPlanning,
+  loadGauge,
+  Release,
+  Sprint,
+  weeksLabel,
+} from './planning.model';
 
 const r1: Release = {
   id: 1,
@@ -53,6 +61,7 @@ describe('planning model', () => {
       endDate: '2027-01-15',
       capacity: 30,
       state: 'PLANNED',
+      load: 0,
     };
     const s2: Sprint = { ...s1, id: 11, name: 'Sprint 2', startDate: '2027-01-18' };
     const releases = [{ ...r1, sprints: [s2] }, r3];
@@ -62,5 +71,23 @@ describe('planning model', () => {
     expect(updated[0].sprints.map((s) => s.name)).toEqual(['Sprint 1', 'Sprint 2']);
     expect(updated[1]).toBe(r3);
     expect(releases[0].sprints).toEqual([s2]);
+  });
+});
+
+describe('sprint load (US-16)', () => {
+  it('fills the bar with the load against the capacity', () => {
+    expect(loadGauge(15, 30)).toEqual({ percent: 50, over: false, remaining: 15 });
+    expect(loadGauge(30, 30)).toEqual({ percent: 100, over: false, remaining: 0 });
+  });
+
+  it('caps the bar and flags a load over the capacity', () => {
+    expect(loadGauge(36, 30)).toEqual({ percent: 100, over: true, remaining: -6 });
+  });
+
+  it('lets the team lead change a sprint until it starts', () => {
+    const planned = { state: 'PLANNED' } as Sprint;
+    expect(isOpenForPlanning(planned)).toBe(true);
+    expect(isOpenForPlanning({ ...planned, state: 'ACTIVE' })).toBe(false);
+    expect(isOpenForPlanning({ ...planned, state: 'CLOSED' })).toBe(false);
   });
 });

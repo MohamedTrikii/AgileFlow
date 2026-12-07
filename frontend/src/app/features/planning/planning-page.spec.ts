@@ -134,6 +134,7 @@ describe('PlanningPage', () => {
       endDate: '2027-01-15',
       capacity: 30,
       state: 'PLANNED',
+      load: 0,
     };
     const sprint2: Sprint = { ...sprint1, id: 11, name: 'Sprint 2', startDate: '2027-01-18' };
 
@@ -146,9 +147,32 @@ describe('PlanningPage', () => {
       expect(sprint?.textContent).toContain('Sprint 1');
       expect(sprint?.textContent).toContain('Jan 15, 2027');
       expect(sprint?.textContent).toContain('Plan releases');
-      expect(sprint?.textContent).toContain('30 pts capacity');
+      expect(sprint?.textContent).toContain('0 / 30 pts');
       expect(sprint?.querySelector('.state')?.textContent?.trim()).toBe('Planned');
       expect(rows[1].textContent).toContain('No sprint in this release yet.');
+    });
+
+    it('shows the load of each sprint, red over the capacity, and opens its screen (US-16)', () => {
+      service.planning.mockReturnValue(
+        of(
+          planning(false, [
+            {
+              ...r1,
+              sprints: [
+                { ...sprint1, load: 21 },
+                { ...sprint2, load: 34 },
+              ],
+            },
+          ]),
+        ),
+      );
+      const { el } = render();
+
+      const loads = el.querySelectorAll('.sprint .capacity');
+      expect(loads[0].textContent?.trim()).toBe('21 / 30 pts');
+      expect(loads[0].classList).not.toContain('over');
+      expect(loads[1].classList).toContain('over');
+      expect(el.querySelector('.sprint h3 a')?.getAttribute('href')).toBe('/projects/7/sprints/10');
     });
 
     it('offers New sprint on each release to the team lead only', () => {
