@@ -220,4 +220,26 @@ class BoardApiIntegrationTest {
         assertThat(board.get("projectKey").asText()).isEqualTo("AGF");
     }
 
+    // --- Step 6: security ---
+
+    @Test
+    void onlyTheTeamSeesTheBoard() {
+        assertThat(call(HttpMethod.GET, boardPath(), null, outsider).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.GET, boardPath(), null, admin).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, "/api/projects/999999/board", null, dev).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(http.exchange(boardPath(), HttpMethod.GET, HttpEntity.EMPTY, JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void anotherProjectsActiveSprintNeverShowsHere() {
+        Project other = projects.saveAndFlush(new Project(project.getTeam(), new ProjectDetails(
+                "Project WEB", "WEB", null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 6, 30))));
+
+        JsonNode board = call(HttpMethod.GET, "/api/projects/" + other.getId() + "/board", null, dev).getBody();
+
+        assertThat(board.get("sprint").isNull()).isTrue();
+        assertThat(board.get("cards")).isEmpty();
+    }
 }
