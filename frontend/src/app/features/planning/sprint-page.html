@@ -20,7 +20,21 @@
         <p class="goal">{{ p.sprint.goal }}</p>
       }
     </div>
-    <app-load-bar [load]="p.sprint.load" [capacity]="p.sprint.capacity" />
+    <div class="header-actions">
+      <app-load-bar [load]="p.sprint.load" [capacity]="p.sprint.capacity" />
+      @if (canPlan()) {
+        <button
+          mat-flat-button
+          type="button"
+          data-action="start-sprint"
+          [disabled]="busy() || blocker() !== null"
+          [matTooltip]="blocker() ?? ''"
+          (click)="start(p)"
+        >
+          <mat-icon>play_arrow</mat-icon> Start sprint
+        </button>
+      }
+    </div>
   </section>
 
   @if (actionError(); as message) {
@@ -28,6 +42,9 @@
       <mat-icon>error</mat-icon>
       <span>{{ message }}</span>
     </div>
+  }
+  @if (canPlan() && blocker(); as reason) {
+    <p class="hint" data-hint="start">{{ reason }}</p>
   }
   @if (p.canManage && !canPlan()) {
     <p class="hint">This sprint has started: what it holds no longer changes.</p>

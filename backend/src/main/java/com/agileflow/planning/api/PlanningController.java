@@ -102,6 +102,18 @@ public class PlanningController {
         return service.unplanItem(projectId, sprintId, workItemId, AuthenticatedUser.from(jwt));
     }
 
+    /** Starts a planned sprint (US-17). */
+    @PostMapping("/sprints/{sprintId}/start")
+    @Operation(summary = "Start a sprint", description = "PLANNED → ACTIVE when no other sprint of the project is active, it holds at least one story and its load is at most its capacity.")
+    @ApiResponse(responseCode = "200", description = "The sprint's plan, the sprint now ACTIVE")
+    @ApiResponse(responseCode = "403", description = "Not a member of the team, or neither its team lead nor an administrator", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project, or no such sprint in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Not PLANNED, another sprint is active (state), or empty or over its capacity (load)", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public SprintPlanResponse startSprint(
+            @PathVariable Long projectId, @PathVariable Long sprintId, @AuthenticationPrincipal Jwt jwt) {
+        return service.startSprint(projectId, sprintId, AuthenticatedUser.from(jwt));
+    }
+
     /** Creates a planned sprint in a release of the project (US-15). */
     @PostMapping("/releases/{releaseId}/sprints")
     @Operation(summary = "Create a sprint", description = "Inside the release's dates, at most 4 weeks, with a capacity in story points; sprints never share a day. Starts PLANNED.")

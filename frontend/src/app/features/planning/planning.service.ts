@@ -10,7 +10,7 @@ import {
   SprintPlan,
 } from './planning.model';
 
-/** API operations for a project's planning (US-14 to US-16). */
+/** API operations for a project's planning (US-14 to US-17). */
 @Injectable({ providedIn: 'root' })
 export class PlanningService {
   private readonly api = inject(ApiService);
@@ -49,5 +49,10 @@ export class PlanningService {
     return this.api.delete<SprintPlan>(
       `/projects/${projectId}/sprints/${sprintId}/items/${workItemId}`,
     );
+  }
+
+  /** Starts a planned sprint within its capacity (US-17). */
+  startSprint(projectId: number, sprintId: number): Observable<SprintPlan> {
+    return this.api.post<SprintPlan>(`/projects/${projectId}/sprints/${sprintId}/start`, null);
   }
 }
