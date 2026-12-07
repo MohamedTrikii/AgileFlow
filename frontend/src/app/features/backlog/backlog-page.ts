@@ -29,6 +29,7 @@ import {
   filterTree,
   initials,
   isAssignable,
+  isDone,
   isFiltering,
   mergeGroup,
   moveInGroup,
@@ -100,6 +101,7 @@ export class BacklogPage implements OnInit {
   protected readonly priorityLabel = priorityLabel;
   protected readonly canEditType = canEditType;
   protected readonly isAssignable = isAssignable;
+  protected readonly isDone = isDone;
   protected readonly initials = initials;
 
   protected typeLabel(type: WorkItemType): string {

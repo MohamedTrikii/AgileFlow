@@ -1,5 +1,5 @@
 import { WorkItem } from '../backlog/backlog.model';
-import { BoardCard, columns, moveTarget, moveTo } from './board.model';
+import { BoardCard, columns, moveTarget, moveTo, openTasksLabel } from './board.model';
 
 const base: WorkItem = {
   id: 1,
@@ -20,7 +20,13 @@ const base: WorkItem = {
 };
 
 function card(id: number, state: WorkItem['state']): BoardCard {
-  return { item: { ...base, id, state }, storyTitle: null, canMove: false };
+  return {
+    item: { ...base, id, state },
+    storyTitle: null,
+    canMove: false,
+    openTasks: 0,
+    canAccept: false,
+  };
 }
 
 describe('columns', () => {
@@ -75,7 +81,12 @@ describe('moveTarget', () => {
 
 describe('moveTo', () => {
   it('finds the move that reaches a column, for a card the user may move', () => {
-    const mine: BoardCard = { ...card(1, 'IN_PROGRESS'), canMove: true };
+    const mine: BoardCard = {
+      ...card(1, 'IN_PROGRESS'),
+      canMove: true,
+      openTasks: 0,
+      canAccept: false,
+    };
 
     expect(moveTo(mine, 'IN_REVIEW')).toBe('forward');
     expect(moveTo(mine, 'TO_DO')).toBe('back');
@@ -85,5 +96,12 @@ describe('moveTo', () => {
 
   it('never moves a card of someone else', () => {
     expect(moveTo(card(1, 'IN_PROGRESS'), 'IN_REVIEW')).toBeNull();
+  });
+});
+
+describe('openTasksLabel', () => {
+  it('counts the open tasks', () => {
+    expect(openTasksLabel(1)).toBe('1 task open');
+    expect(openTasksLabel(3)).toBe('3 tasks open');
   });
 });

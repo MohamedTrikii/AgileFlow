@@ -104,6 +104,10 @@ public class WorkItem {
     @Column(name = "sprint_id")
     private Long sprintId;
 
+    /** When the item reached DONE (US-22): a story accepted, a task finished. Null before. */
+    @Column(name = "done_at")
+    private Instant doneAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -125,6 +129,9 @@ public class WorkItem {
         if (parent != null && !parent.belongsTo(project)) {
             throw new HierarchyViolationException("The parent must be in the same project");
         }
+        if (parent != null && parent.isDone()) {
+            throw new ConflictException("state", "A Done story never changes: no task is added under it");
+        }
         this.parent = parent;
         apply(content);
         if (type == WorkItemType.TASK) {
@@ -134,6 +141,7 @@ public class WorkItem {
 
     /** Replaces the editable fields; type and parent never change. */
     public void edit(WorkItemContent content) {
+        requireNotDone();
         apply(content);
     }
 
@@ -240,6 +248,30 @@ public class WorkItem {
                 "This item is " + state + " and cannot move " + move.label()
                         + (state == WorkItemState.IN_REVIEW && type == WorkItemType.USER_STORY
                                 ? ": the product owner accepts it" : "")));
+        if (state == WorkItemState.DONE) {
+            doneAt = Instant.now();
+        }
+    }
+
+    /**
+     * The product owner accepts a story of the active sprint that is in review (US-22): it is Done and never changes
+     * again. {@code openTasks} is the number of its tasks not yet Done, which must be none. Who may accept is the
+     * caller's to check.
+     */
+    public void accept(long openTasks, Long activeSprint) {
+        if (type != WorkItemType.USER_STORY) {
+            throw new ConflictException("state", "Only a user story is accepted, not " + type.label());
+        }
+        if (activeSprint == null || !isIn(activeSprint)) {
+            throw new ConflictException("state", "Only a story of the active sprint is accepted");
+        }
+        requireState(WorkItemState.IN_REVIEW, "be accepted");
+        if (openTasks > 0) {
+            throw new ConflictException("state", openTasks == 1 ? "1 task is not Done yet"
+                    : openTasks + " tasks are not Done yet");
+        }
+        state = WorkItemState.DONE;
+        doneAt = Instant.now();
     }
 
     /** Whether the item was accepted (US-22): it never changes again. */
@@ -258,6 +290,7 @@ public class WorkItem {
      * themselves. An id that is not such a member is refused the same way whether the user exists or not.
      */
     public void assign(Long assigneeId, Long backupId) {
+        requireNotDone();
         if (!isAssignable()) {
             throw new BusinessRuleException("assigneeId", "Only a user story or a task is assigned, not " + type.label());
         }
@@ -293,6 +326,12 @@ public class WorkItem {
     private AppUser requireActiveMember(String field, String role, Long userId) {
         return project.activeMember(userId).orElseThrow(() -> new BusinessRuleException(
                 field, role + " must be an active member of this project's team"));
+    }
+
+    private void requireNotDone() {
+        if (state == WorkItemState.DONE) {
+            throw new ConflictException("state", "A Done item never changes");
+        }
     }
 
     private void requireState(WorkItemState expected, String action) {
@@ -403,6 +442,10 @@ public class WorkItem {
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();
+    }
+
+    public Instant getDoneAt() {
+        return doneAt;
     }
 
     public Long getId() {

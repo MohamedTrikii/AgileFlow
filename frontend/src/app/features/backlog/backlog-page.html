@@ -180,7 +180,7 @@
           <span class="unassigned">Unassigned</span>
         }
       </span>
-      @if (backlog.canAssign) {
+      @if (backlog.canAssign && !isDone(node.item)) {
         <button
           mat-icon-button
           type="button"
@@ -230,7 +230,7 @@
         <mat-icon>arrow_downward</mat-icon>
       </button>
     }
-    @if (canEditType(backlog, node.item.type)) {
+    @if (canEditType(backlog, node.item.type) && !isDone(node.item)) {
       <button
         mat-icon-button
         type="button"
@@ -244,7 +244,7 @@
       </button>
     }
     @if (childType(node.item); as child) {
-      @if (canEditType(backlog, child)) {
+      @if (canEditType(backlog, child) && !isDone(node.item)) {
         <button
           mat-stroked-button
           type="button"

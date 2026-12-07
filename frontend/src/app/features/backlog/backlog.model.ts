@@ -234,3 +234,8 @@ export function initials(person: Person): string {
     .map((part) => part[0].toUpperCase())
     .join('');
 }
+
+/** A Done item never changes again (US-22): no edit, no assignment, no new task under it. */
+export function isDone(item: WorkItem): boolean {
+  return item.state === 'DONE';
+}
