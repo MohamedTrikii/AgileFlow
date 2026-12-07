@@ -209,3 +209,32 @@
   margin: 0.25rem 0 0;
   padding-left: 1.25rem;
 }
+
+.people {
+  display: inline-flex;
+  align-items: center;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--af-primary);
+  background: var(--af-primary-soft);
+  border: 2px solid var(--af-surface, white);
+
+  &.backup {
+    margin-left: -6px;
+    color: var(--af-muted);
+    background: var(--af-bg);
+  }
+}
+
+.unassigned {
+  font-size: 0.75rem;
+  color: var(--af-muted);
+}

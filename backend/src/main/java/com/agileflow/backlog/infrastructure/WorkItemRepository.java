@@ -4,6 +4,7 @@ import com.agileflow.backlog.domain.WorkItem;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -11,7 +12,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface WorkItemRepository extends JpaRepository<WorkItem, Long> {
 
-    /** The whole backlog of a project, each sibling group in rank order (US-11). */
+    /** The whole backlog of a project, each sibling group in rank order (US-11), with who is assigned (US-19). */
+    @EntityGraph(attributePaths = {"assignee", "backup"})
     List<WorkItem> findByProjectIdOrderByRankAscIdAsc(Long projectId);
 
     Optional<WorkItem> findByIdAndProjectId(Long id, Long projectId);

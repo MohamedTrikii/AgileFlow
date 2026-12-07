@@ -26,6 +26,8 @@ function item(id: number, type: WorkItem['type'], parentId: number | null): Work
     acceptanceCriteria: null,
     remainingHours: null,
     rank: 0,
+    assignee: null,
+    backup: null,
     createdAt: '2026-12-06T08:00:00Z',
     updatedAt: '2026-12-06T08:00:00Z',
   };
@@ -63,6 +65,8 @@ describe('canEditType', () => {
     projectName: 'AgileFlow',
     canEdit: false,
     canEditTasks: true,
+    canAssign: false,
+    members: [],
     items: [],
   };
 

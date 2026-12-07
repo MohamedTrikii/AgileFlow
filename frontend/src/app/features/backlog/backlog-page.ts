@@ -27,6 +27,8 @@ import {
   canEditType,
   CHILD_TYPE,
   filterTree,
+  initials,
+  isAssignable,
   isFiltering,
   mergeGroup,
   moveInGroup,
@@ -42,6 +44,7 @@ import {
   WorkItemType,
 } from './backlog.model';
 import { BacklogService } from './backlog.service';
+import { AssignDialog, AssignDialogData } from './assign-dialog';
 import { WorkItemDialog, WorkItemDialogData } from './work-item-dialog';
 
 /**
@@ -96,6 +99,8 @@ export class BacklogPage implements OnInit {
   protected readonly priorityOptions = PRIORITIES;
   protected readonly priorityLabel = priorityLabel;
   protected readonly canEditType = canEditType;
+  protected readonly isAssignable = isAssignable;
+  protected readonly initials = initials;
 
   protected typeLabel(type: WorkItemType): string {
     return TYPE_LABELS[type];
@@ -230,6 +235,28 @@ export class BacklogPage implements OnInit {
 
   protected edit(item: WorkItem): void {
     this.openDialog({ mode: 'edit', projectId: this.projectId(), item });
+  }
+
+  /** Who works on the item, read out for screen readers (US-19). */
+  protected assignmentLabel(item: WorkItem): string {
+    if (!item.assignee) {
+      return 'Unassigned';
+    }
+    const backup = item.backup ? `, backup ${item.backup.fullName}` : '';
+    return `Assigned to ${item.assignee.fullName}${backup}`;
+  }
+
+  /** The team lead chooses the assignee and the backup among the team's members (US-19). */
+  protected assign(item: WorkItem): void {
+    const members = this.backlog()?.members ?? [];
+    this.dialog
+      .open<AssignDialog, AssignDialogData, WorkItem>(AssignDialog, {
+        data: { projectId: this.projectId(), item, members },
+        width: '420px',
+      })
+      .afterClosed()
+      .pipe(filter((saved): saved is WorkItem => !!saved))
+      .subscribe((saved) => this.upsert(saved));
   }
 
   private projectId(): number {

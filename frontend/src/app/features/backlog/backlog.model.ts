@@ -20,6 +20,10 @@ export interface WorkItem {
   readonly remainingHours: number | null;
   /** Position among the items with the same parent, from 0 (US-11). */
   readonly rank: number;
+  /** Stories and tasks only; null when nobody is assigned (US-19). */
+  readonly assignee: Person | null;
+  /** Stories and tasks only; takes over from the assignee (US-19). */
+  readonly backup: Person | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -32,6 +36,10 @@ export interface Backlog {
   readonly canEdit: boolean;
   /** Whether the current user may create and edit tasks: any team member (US-09). */
   readonly canEditTasks: boolean;
+  /** Whether the current user may assign stories and tasks: the team lead or an administrator (US-19). */
+  readonly canAssign: boolean;
+  /** The team's active members by name: who may be assigned. */
+  readonly members: readonly Person[];
   readonly items: readonly WorkItem[];
 }
 
@@ -198,4 +206,31 @@ export function moveInGroup(
 export function mergeGroup(items: readonly WorkItem[], group: readonly WorkItem[]): WorkItem[] {
   const fromServer = new Map(group.map((item) => [item.id, item]));
   return items.map((item) => fromServer.get(item.id) ?? item);
+}
+
+/** A team member as the backlog shows them (US-19). */
+export interface Person {
+  readonly id: number;
+  readonly fullName: string;
+}
+
+/** The pair the team lead sends; both null clear it (US-19). */
+export interface AssignmentPayload {
+  readonly assigneeId: number | null;
+  readonly backupId: number | null;
+}
+
+/** Only stories and tasks have an assignee and a backup (US-19). */
+export function isAssignable(item: WorkItem): boolean {
+  return item.type === 'USER_STORY' || item.type === 'TASK';
+}
+
+/** Initials for a small avatar: "Karim Dev" → "KD". */
+export function initials(person: Person): string {
+  return person.fullName
+    .split(/\s+/)
+    .filter((part) => part.length > 0)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
 }

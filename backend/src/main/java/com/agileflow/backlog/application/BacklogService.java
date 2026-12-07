@@ -1,7 +1,9 @@
 package com.agileflow.backlog.application;
 
+import com.agileflow.backlog.api.AssignWorkItemRequest;
 import com.agileflow.backlog.api.BacklogResponse;
 import com.agileflow.backlog.api.CreateWorkItemRequest;
+import com.agileflow.backlog.api.PersonResponse;
 import com.agileflow.backlog.api.UpdateWorkItemRequest;
 import com.agileflow.backlog.api.WorkItemResponse;
 import com.agileflow.backlog.domain.BacklogRanking;
@@ -12,8 +14,11 @@ import com.agileflow.backlog.infrastructure.WorkItemRepository;
 import com.agileflow.common.error.ForbiddenException;
 import com.agileflow.common.error.NotFoundException;
 import com.agileflow.common.security.AuthenticatedUser;
+import com.agileflow.identity.domain.AppUser;
 import com.agileflow.project.application.ProjectService;
 import com.agileflow.project.domain.Project;
+import com.agileflow.team.domain.TeamMember;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
@@ -32,6 +37,8 @@ public class BacklogService {
     private static final Logger log = LoggerFactory.getLogger(BacklogService.class);
     private static final String NOT_THE_PRODUCT_OWNER = "Only an administrator or the product owner of this "
             + "project's team can change its epics, features and user stories";
+    private static final String NOT_THE_TEAM_LEAD =
+            "Only an administrator or the team lead of this project's team assigns its stories and tasks";
 
     private final WorkItemRepository workItems;
     private final ProjectService projectService;
@@ -54,7 +61,27 @@ public class BacklogService {
                 project.getName(),
                 isProductOwnerOrAdmin(project, actor),
                 true,
+                isTeamLeadOrAdmin(project, actor),
+                activeMembers(project),
                 workItems.findByProjectIdOrderByRankAscIdAsc(projectId).stream().map(WorkItemResponse::from).toList());
+    }
+
+    /**
+     * Gives a story or a task its assignee and backup, replacing the previous pair (US-19). Who may do it is
+     * checked before the item and the users are looked up.
+     */
+    @Transactional
+    public WorkItemResponse assign(Long projectId, Long id, AssignWorkItemRequest request, AuthenticatedUser actor) {
+        Project project = projectService.requireVisibleProject(projectId, actor);
+        if (!isTeamLeadOrAdmin(project, actor)) {
+            throw new ForbiddenException(NOT_THE_TEAM_LEAD);
+        }
+        WorkItem item = findInProject(projectId, id);
+        item.assign(request.assigneeId(), request.backupId());
+        WorkItem saved = workItems.saveAndFlush(item);
+        log.info("Work item assigned: id={} assigneeId={} backupId={} projectId={} by userId={}",
+                id, request.assigneeId(), request.backupId(), projectId, actor.userId());
+        return WorkItemResponse.from(saved);
     }
 
     /** One item of the project's backlog. */
@@ -159,5 +186,19 @@ public class BacklogService {
 
     private static boolean isProductOwnerOrAdmin(Project project, AuthenticatedUser actor) {
         return actor.admin() || project.hasProductOwner(actor.userId());
+    }
+
+    private static boolean isTeamLeadOrAdmin(Project project, AuthenticatedUser actor) {
+        return actor.admin() || project.hasTeamLead(actor.userId());
+    }
+
+    /** Who may be given work: the team's active members, by name. */
+    private static List<PersonResponse> activeMembers(Project project) {
+        return project.getTeam().getMembers().stream()
+                .map(TeamMember::getUser)
+                .filter(AppUser::isActive)
+                .sorted(Comparator.comparing(AppUser::getFullName, String.CASE_INSENSITIVE_ORDER))
+                .map(PersonResponse::from)
+                .toList();
     }
 }
