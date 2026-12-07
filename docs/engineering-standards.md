@@ -217,7 +217,9 @@ Step: 2/6 Design
 An item is Done when:
 - [ ] every acceptance criterion is met and verified on `docker compose up`;
 - [ ] each criterion has an automated test, including refusal and limit cases;
-- [ ] CI is green (build, lint, format, tests, Docker build);
+- [ ] CI is green (build, lint, format, tests, Docker build), including every SDLC check in place: traceability,
+      coverage thresholds, static analysis, security scans and the end-to-end scenario (added in Sprint 3, see
+      [sprint-3.md](sprints/sprint-3.md#the-sdlc-phase-by-phase)); a finding is fixed or justified in the PR, never ignored;
 - [ ] errors follow the `ApiError` contract; the UI has loading / error / empty states;
 - [ ] the security checklist (step 6) is respected for the code touched;
 - [ ] Swagger is updated for any API change;
