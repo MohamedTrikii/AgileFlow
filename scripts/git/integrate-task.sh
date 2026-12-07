@@ -4,15 +4,16 @@
 # It only builds the commit and points the local develop at it; it never pushes.
 #
 # Usage: scripts/git/integrate-task.sh <NN> "<label>" <issue> <sprint> <pr> [source]
-#   source: the reviewed branch, default origin/mohamed. It must start from origin/develop.
-# Example: scripts/git/integrate-task.sh 31 "TS-08 End-to-end test, README and demo" 41 2 82
+#   source: the reviewed branch; by default the head branch of the PR. It must start from origin/develop.
+# Example: scripts/git/integrate-task.sh 33 "TS-09 Requirements traced to tests and delivery" 83 3 91
 set -euo pipefail
 
 if [ $# -lt 5 ]; then
   sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
-num=$1 label=$2 issue=$3 sprint=$4 pr=$5 source=${6:-origin/mohamed}
+num=$1 label=$2 issue=$3 sprint=$4 pr=$5
+source=${6:-origin/$(gh pr view "$pr" --json headRefName -q .headRefName)}
 
 git fetch -q origin
 if ! git merge-base --is-ancestor origin/develop "$source"; then

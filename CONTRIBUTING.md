@@ -1,37 +1,35 @@
 # Contributing to AgileFlow
 
 ## Branches
-Each member works on **one branch named after them**, created from `develop`:
-
-| Member | Branch |
+| Branch | What it holds |
 |---|---|
-| @MohamedTrikii | `mohamed` |
-| @aminakallel | `amina` |
-| @MolkaBoukhris1 | `molka` |
-| @Tasnimekammoun | `tasnime` |
+| `main` | The initial commit, then one commit per sprint: `Sprint N — v0.N.0`, tagged and released |
+| `develop` | One numbered commit per finished task: `Task NN — <label> (#issue)` |
+| `<ID>-<short-name>` | One branch per task (`TS-09-traceability`, `US-12-report-bug`), started from `develop`, pushed for its PR, deleted once integrated |
 
 ```
-mohamed ─┐
-amina   ─┤
-molka   ─┼─► develop ──(end of sprint)──► main
-tasnime ─┘
+develop  ● Task 32 ─────────────────── ● Task 33 ──── ● Task 34
+              └─ TS-09-traceability ─┘  (PR, CI, review)
 ```
 
-- Only member branches exist on GitHub. Each finished task is merged into the member's branch with its name and number (`US-03 Teams (#18)`).
-- As soon as a task is finished, the member opens a PR from their branch into `develop` (`amina → develop`); several finished tasks may share one PR (max 3, reviewable in under 30 minutes).
-- At the end of each sprint, `develop` reaches `main` through a release branch (see [Release](#release-at-the-end-of-a-sprint)).
+Since 2026-12-07 each task has its own branch and its own PR into `develop`. A task commit on `develop` is
+built from the reviewed files (see step 6), so a long-lived branch per member would drift from `develop` after
+every task; a fresh branch per task always starts from the latest `develop` and never needs a force push. The
+former member branches (`mohamed`, `amina`, `molka`, `tasnime`) are kept as they are.
 
 ### Current mode (since 2026-12-06)
-The team has delegated the remaining work to @MohamedTrikii. Until the team takes tasks again, the same flow
-applies with one exception: with no other member to review, @MohamedTrikii merges his own PR into `develop`
-once **every CI job is green** and the six steps are in the PR's checklist. The other member branches are
-left untouched.
+The team has delegated the remaining work to @MohamedTrikii. With no other member to review, he integrates his
+own PR once **every CI job is green** and the six steps are in the PR's checklist.
 
 Step-by-step guide for the team (in French, with every git command): **[docs/guide-branches-equipe.md](docs/guide-branches-equipe.md)**.
 
 ## Workflow
-1. Pick an issue from the **Sprint board** (status `To do`) that is assigned to you, and move it to `In progress` only when you start coding it.
-2. Update your branch from `develop` (`git pull origin develop`), then create a local task branch from it (`git switch -c US-03-teams`). Task branches stay local and are never pushed.
+1. Pick an issue from the **Sprint board** (status `To do`) that is assigned to you, and move it to `In progress` when you start it.
+2. Create the task branch from the latest `develop`:
+   ```
+   git fetch origin
+   git switch -c TS-09-traceability origin/develop
+   ```
 3. Work through the **six steps in order** (see [engineering standards](docs/engineering-standards.md)): 1 Agile & specification → 2 Design → 3 Clean code → 4 Errors → 5 Tests → 6 Security.
    Each commit uses [Conventional Commits](https://www.conventionalcommits.org/), the issue number, and names its step in the subject and in a `Step:` trailer:
    ```
@@ -39,22 +37,20 @@ Step-by-step guide for the team (in French, with every git command): **[docs/gui
 
    Step: 2/6 Design
    ```
-4. When the task is finished, merge it into your branch with its name and number, and push (the card moves to `In review` only once its PR is open):
+4. Push the branch and open **one PR into `develop`** with the PR template and `Closes #…`; the card moves to `In review`. If `develop` moved meanwhile, rebase the branch on it (it is yours alone):
    ```
-   git switch amina
-   git merge --no-ff US-03-teams -m "US-03 Teams (#18)"
-   git branch -d US-03-teams
-   git push
+   git push -u origin TS-09-traceability
+   gh pr create --base develop --head TS-09-traceability --title "TS-09 … (#83)"
    ```
-5. As soon as the task is finished, open **a PR from your branch into `develop`** with the PR template, one `Closes #…` line per task, and another member as reviewer. Group several tasks only if they are all finished, done the same day or related, and the PR stays under 30 minutes of review (max 3 tasks). One open PR per member at a time.
-6. **Another member** (never the author) reviews the steps in the same order. When CI is green and the review approves, the task enters `develop` as **one numbered commit** with exactly the reviewed files:
+5. **Another member** (never the author) reviews the steps in the same order.
+6. When CI is green and the review approves, the task enters `develop` as **one numbered commit** with exactly the reviewed files:
    ```
-   scripts/git/integrate-task.sh 31 "TS-08 End-to-end test, README and demo" 41 2 82
+   scripts/git/integrate-task.sh 33 "TS-09 Requirements traced to tests and delivery" 83 3 91 origin/TS-09-traceability
    git push origin develop
    ```
-   The commit is titled `Task NN — <label> (#issue)`; its message lists the original step commits and the trailers `Task`, `Sprint`, `Pull request`, `Refs`. The PR is then closed with a link to that commit, the issue closed and the card moved to `Done`. The member branch is kept.
+   The commit is titled `Task NN — <label> (#issue)`; its message lists the original step commits and the trailers `Task`, `Sprint`, `Pull request`, `Refs`. The PR is then closed with a link to that commit, the issue closed, the card moved to `Done`, and the task branch deleted.
 
-`develop` and `main` only receive the commits built by `scripts/git/integrate-task.sh` (after an approved PR with green CI) and `scripts/git/release-sprint.sh` (after the Sprint Review). Never push to another member's branch, never force-push a shared branch, never commit secrets (`.env` stays local).
+`develop` and `main` only receive the commits built by `scripts/git/integrate-task.sh` (after an approved PR with green CI) and `scripts/git/release-sprint.sh` (after the Sprint Review). Never push to someone else's branch, never force-push `develop` or `main`, never commit secrets (`.env` stays local).
 
 ## Release at the end of a sprint
 After the Sprint Review, the increment of sprint N becomes **one commit on `main`**, `Sprint N — v0.N.0`. Its files

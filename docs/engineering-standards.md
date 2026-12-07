@@ -22,7 +22,7 @@ Work on an issue follows this order, and **every commit says which step it belon
 | Rule | In practice |
 |---|---|
 | Deliver working increments | Each sprint ends with something that runs on `docker compose up` and is demoed at the review. No "almost done" branches carried over silently. |
-| Small batches | Small commits, the issue number in each; one local task branch per issue, merged into the member branch when done, then a PR into `develop` right away (max 3 finished tasks per PR, reviewable in under 30 minutes). |
+| Small batches | Small commits, the issue number in each; one branch and one PR per issue, opened as soon as the task is finished (reviewable in under 30 minutes). |
 | Feedback early | Open the PR as soon as one acceptance criterion works (draft PR), not at the end of the sprint. |
 | Planning is continuous | The plan may change at Planning / Review; the backlog order (by value) is the reference, not the original list. |
 | MVP ≠ low quality | R1 is a production release: security, data integrity, error handling and tests are never cut to save time. Cut **scope**, not quality. |
@@ -193,7 +193,7 @@ Security is part of the MVP (course: "an MVP cannot neglect security"). It's che
 
 ## Git, commits and review
 
-- One branch per member (`mohamed`, `amina`, `molka`, `tasnime`); only member branches are merged into `develop`. Conventional Commits with the issue number.
+- One branch per task (`TS-09-traceability`), started from `develop` and reviewed through its own PR; the task then enters `develop` as one numbered commit. Conventional Commits with the issue number.
 - **Every commit names its step** in the subject and in a `Step:` trailer, and the commits of an issue follow the step order (1 → 6):
 
 ```
