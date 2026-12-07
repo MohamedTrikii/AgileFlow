@@ -26,7 +26,7 @@ Each item builds on the ones above it.
 | 10 | #37 | US-21 Move my item forward or back on the board | 5 | Must | US-20 | Done | #80 |
 | 11 | #38 | US-22 The product owner accepts a story in review | 3 | Must | US-21 | Done | #81 |
 | 12 | #39 | US-23 Dashboard: sprint progress, burndown, late items | 5 | Must | US-09, US-21 | Done | #81 |
-| 13 | #41 | TS-08 End-to-end test of the main scenario, README, demo | 2 | Must | all | In progress | |
+| 13 | #41 | TS-08 End-to-end test of the main scenario, README, demo | 2 | Must | all | Done | #82 |
 | | | **Committed** | **49** | | | | |
 
 ### Stretch (Should)
@@ -54,4 +54,39 @@ criteria into numbered test cases.
 | 2026-12-08 | Sprint Planning (#51) |
 | Each day | Board updated; one PR per finished story into `develop` |
 | 2026-12-13 | No new story after this day: finish, merge, prepare the demo |
-| 2026-12-14 | Sprint Review and Retrospective (#52), then `release/sprint-2` → `main`, tag `v0.2.0` |
+| 2026-12-14 | Planned Sprint Review and Retrospective (#52), then the `Sprint 2 — v0.2.0` commit on `main`, tag `v0.2.0` |
+
+Every Must was Done on 2026-12-07, so the review, the retrospective and the release were held that day.
+
+## Sprint review
+- **Delivered:** the 13 Must items, **49 of 49 points**. Velocity: 49 (Sprint 1: 57, with four members).
+- **Demo path** ([demo script](../demo-script.md), [checklist](../e2e-checklist.md)): the product owner ranks
+  the backlog and marks a story Ready → the team lead plans it into a sprint within its capacity and starts it
+  → the developer moves the tasks across the board → the product owner accepts the story → the dashboard shows
+  5 of 5 points and the burndown at 0 → the sprint is closed.
+- **End-to-end run:** 50 / 50 checks on a fresh stack (run log of the checklist). Screenshots in the README.
+- **Quality:** each item shipped as six step commits, through a PR with the full CI green (backend on
+  PostgreSQL with Testcontainers, gateway, frontend lint / tests / build, Docker images).
+- **Security fixed during TS-08:** any signed-in user could list every team and read another team's members;
+  now only an administrator or a member sees a team. The frontend nginx runs as a non-root user, and no default
+  database password is in Git.
+- **Not done:** the stretch items US-12 (#27), US-24 (#40) and TS-07 (#29) were not started; they go back to the
+  product backlog for Sprint 3.
+
+## Retrospective
+### What went well
+- Delivering in dependency order: every merged item was usable on its own, and the board, the acceptance and
+  the dashboard reused the same state machine specified in US-13.
+- The end-to-end run on a fresh stack found real issues before the release: a stale *Soon* menu, a jagged ideal
+  line, crowded day labels, and the team visibility hole.
+
+### What to improve
+- One developer means no independent review: the PRs were checked by CI only.
+- Several stories were grouped in one PR (#79, #80, #81), which makes a review longer than 30 minutes.
+- The history of `develop` and `main` was hard to read (merge commits); it was rewritten on 2026-12-07 as one
+  numbered commit per task and one commit per sprint, with scripts so that it stays that way.
+
+### Actions
+- [ ] Sprint 3: one PR per story again, integrated with `scripts/git/integrate-task.sh`.
+- [ ] Run the end-to-end checklist on a fresh stack before each sprint commit on `main`, and log it.
+- [ ] Ask a teammate for an async review of the security-sensitive PRs (access rules, gateway).

@@ -13,9 +13,25 @@ AgileFlow is an Agile project management application: product backlog (epic → 
 | `.github/` | Issue and PR templates, CODEOWNERS, CI |
 
 ## Branches
-- `main` — protected; holds the initial commit, then one merge from `develop` at the end of each sprint (Sprint 1, Sprint 2, …).
-- `develop` — integration branch: only the member branches are merged here, through reviewed PRs.
-- `mohamed`, `amina`, `molka`, `tasnime` — one branch per team member; each member commits all their issues there (see [CONTRIBUTING](CONTRIBUTING.md)).
+- `main` — protected; the initial commit, then **one commit per sprint**: `Sprint 1 — v0.1.0`, `Sprint 2 — v0.2.0`, … each tagged and released.
+- `develop` — **one numbered commit per finished task**, in delivery order: `Task 01 — TS-01 …` to `Task 31 — TS-08 …`. Each message explains the task and lists its original step commits.
+- `mohamed`, `amina`, `molka`, `tasnime` — one branch per team member, where the six step commits of each task are made and reviewed through a PR (see [CONTRIBUTING](CONTRIBUTING.md)).
+
+```
+main     ● initial ── ● Sprint 1 — v0.1.0 ── ● Sprint 2 — v0.2.0
+develop  ● initial ── ● Task 01 … ● Task 17 ── ● Task 18 … ● Task 31
+```
+
+## Screenshots
+The main scenario of [docs/e2e-checklist.md](docs/e2e-checklist.md), on a fresh stack.
+
+| Sprint planning | Board |
+|---|---|
+| ![Sprint planning: the story planned in Sprint 1, 5 of 20 points](docs/screenshots/04-sprint-planning.png) | ![Board of the active sprint, arrows on the developer's own cards](docs/screenshots/05-board.png) |
+| **Product owner accepts the story** | **Dashboard** |
+| ![The product owner accepts the story in review](docs/screenshots/06-board-accept.png) | ![Dashboard: 5 of 5 points, burndown to 0](docs/screenshots/07-dashboard.png) |
+
+All screenshots: [docs/screenshots](docs/screenshots).
 
 Team guide (FR): [docs/guide-branches-equipe.md](docs/guide-branches-equipe.md). See [CONTRIBUTING.md](CONTRIBUTING.md) for commits, PRs and the Definition of Ready / Done.
 

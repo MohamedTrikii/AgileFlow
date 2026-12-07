@@ -37,4 +37,4 @@ and note the date, the commit and anything that failed at the bottom.
 ## Run log
 | Date | Commit | Who ran it | Result | Notes |
 |---|---|---|---|---|
-|  |  |  |  |  |
+| 2026-12-07 | `edabb7b` (TS-08, before the run log) | Mohamed, scripted with Playwright | **50 / 50 checks passed**, rows 1–19 | Fresh stack (`down -v`, `up --build`) run as a second Compose project on ports 4300 / 8180, so `CORS_ALLOWED_ORIGINS=http://localhost:4300`. Rows 2–4 and 8 set up through the API; rows 5–19 checked through the API and in the browser (board drag, accept dialog, dashboard, `/forbidden`). Screenshots in [screenshots/](screenshots/). |
