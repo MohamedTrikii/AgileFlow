@@ -14,4 +14,7 @@ public interface SprintRepository extends JpaRepository<Sprint, Long> {
 
     /** The project's sprint in {@code state}; at most one is ACTIVE (US-17). */
     Optional<Sprint> findFirstByPlanningIdAndState(Long planningId, SprintState state);
+
+    /** The last sprint of a planning in {@code state} by end date: the last closed one for the dashboard (US-23). */
+    Optional<Sprint> findFirstByPlanningIdAndStateOrderByEndDateDescIdDesc(Long planningId, SprintState state);
 }

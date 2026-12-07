@@ -1,0 +1,268 @@
+:host {
+  /* Chart roles (dataviz reference palette, light): series 1 for the actual line, a recessive gray for the ideal. */
+  --viz-actual: #257de0;
+  --viz-ideal: #8a8a8a;
+  --viz-grid: #e6e6e6;
+  --viz-text-secondary: #666666;
+  --viz-warning: #b45309;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  color: var(--af-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--af-primary);
+  }
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  padding: 4rem 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.tile,
+.panel {
+  padding: 1rem 1.25rem;
+  border-radius: 14px;
+  background: var(--af-surface);
+  border: 1px solid var(--af-border);
+
+  h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+}
+
+.panel {
+  margin-bottom: 1rem;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  &.warning mat-icon {
+    color: var(--viz-warning);
+  }
+}
+
+.of {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--viz-text-secondary);
+}
+
+.sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--viz-text-secondary);
+}
+
+.meter {
+  height: 8px;
+  margin-bottom: 0.5rem;
+  border-radius: 999px;
+  background: var(--viz-grid);
+  overflow: hidden;
+
+  .fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--viz-actual);
+  }
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.legend {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--af-text);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+}
+
+.key {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--viz-actual);
+
+  &.ideal {
+    border-top: 2px dashed var(--viz-ideal);
+  }
+}
+
+.chart {
+  position: relative;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+
+    &:focus-visible {
+      outline: 2px solid var(--af-primary);
+      outline-offset: 4px;
+      border-radius: 6px;
+    }
+  }
+}
+
+.grid {
+  stroke: var(--viz-grid);
+  stroke-width: 1;
+}
+
+.tick {
+  font-size: 11px;
+  fill: var(--viz-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.actual,
+.ideal {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.actual {
+  stroke: var(--viz-actual);
+}
+
+.ideal {
+  stroke: var(--viz-ideal);
+  stroke-dasharray: 5 4;
+}
+
+.end,
+.hover-dot {
+  fill: var(--viz-actual);
+  stroke: var(--af-surface, #ffffff);
+  stroke-width: 2;
+}
+
+.end-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--af-text);
+}
+
+.crosshair {
+  stroke: var(--viz-ideal);
+  stroke-width: 1;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0.5rem;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.65rem;
+  transform: translateX(12px);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  border-radius: 8px;
+  background: var(--af-surface);
+  border: 1px solid var(--af-border);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+
+  &.flip {
+    transform: translateX(calc(-100% - 12px));
+  }
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+}
+
+.burndown-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 0.35rem 0.5rem;
+    text-align: left;
+    border-bottom: 1px solid var(--af-border);
+  }
+
+  thead th {
+    color: var(--viz-text-secondary);
+    font-weight: 600;
+  }
+}
+
+.bars {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 7rem 1fr 2.5rem;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.85rem;
+  }
+}
+
+.bar-track {
+  display: block;
+}
+
+.bar {
+  display: block;
+  height: 16px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--viz-actual);
+}
+
+.bar-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

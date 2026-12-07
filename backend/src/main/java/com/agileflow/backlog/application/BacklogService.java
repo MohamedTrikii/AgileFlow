@@ -286,6 +286,15 @@ public class BacklogService {
         log.info("Story accepted: id={} projectId={} by userId={}", itemId, project.getId(), actor.userId());
     }
 
+    /** The stories and tasks of a sprint of the project (US-23). For other features: the caller checked access. */
+    @Transactional(readOnly = true)
+    public List<WorkItemResponse> sprintWork(Long projectId, Long sprintId) {
+        return workItems.findBySprintId(sprintId).stream()
+                .filter(item -> item.getProject().getId().equals(projectId))
+                .map(WorkItemResponse::from)
+                .toList();
+    }
+
     /** The story points planned in each sprint of the project; a sprint without items is absent. */
     @Transactional(readOnly = true)
     public Map<Long, Integer> loadBySprint(Long projectId) {

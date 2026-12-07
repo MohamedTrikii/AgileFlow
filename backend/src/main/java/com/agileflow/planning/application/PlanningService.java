@@ -188,6 +188,18 @@ public class PlanningService {
                 .map(sprint -> SprintResponse.from(sprint, backlog.sprintStories(project.getId(), sprint.getId()).load()));
     }
 
+    /**
+     * The sprint the dashboard shows (US-23): the active one, else the last closed one by end date, with its load.
+     * For other features: the caller has checked that the actor sees the project.
+     */
+    @Transactional(readOnly = true)
+    public Optional<SprintResponse> dashboardSprint(Project project) {
+        Long planningId = project.getPlanning().getId();
+        return sprints.findFirstByPlanningIdAndState(planningId, SprintState.ACTIVE)
+                .or(() -> sprints.findFirstByPlanningIdAndStateOrderByEndDateDescIdDesc(planningId, SprintState.CLOSED))
+                .map(sprint -> SprintResponse.from(sprint, backlog.sprintStories(project.getId(), sprint.getId()).load()));
+    }
+
     private SprintPlanResponse sprintPlan(Project project, Sprint sprint, AuthenticatedUser actor) {
         BacklogService.SprintStories stories = backlog.sprintStories(project.getId(), sprint.getId());
         return new SprintPlanResponse(
