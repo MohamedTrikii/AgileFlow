@@ -323,4 +323,69 @@ class SprintPlanningApiIntegrationTest {
         assertThatThrownBy(() -> jdbc.update("update work_item set state = 'TO_DO' where id = ?", ready5.getId()))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    // --- Step 6: security ---
+
+    @Test
+    void onlyTheTeamLeadOrAnAdminPlansAndARefusalChangesNothing() {
+        for (AppUser actor : List.of(dev, po, outsider)) {
+            assertThat(plan(sprint1, ready5, actor).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(reload(ready5).getState()).isEqualTo(WorkItemState.READY);
+
+        assertThat(plan(sprint1, ready5, admin).getStatusCode()).isEqualTo(HttpStatus.OK);
+        for (AppUser actor : List.of(dev, po, outsider)) {
+            assertThat(unplan(sprint1, ready5, actor).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(reload(ready5).getSprintId()).isEqualTo(sprint1.getId());
+    }
+
+    @Test
+    void theRefusalComesBeforeTheSprintIsLookedUp() {
+        String unknownSprint = "/api/projects/" + project.getId() + "/sprints/999999/items";
+        Map<String, Object> body = Map.of("workItemId", ready5.getId());
+
+        assertThat(call(HttpMethod.POST, unknownSprint, body, dev).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, unknownSprint, body, lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void aSprintAndAStoryAreOnlyReachedThroughTheirOwnProject() {
+        assertThat(plan(otherSprint, ready5, lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.GET, sprintPath(project, otherSprint), null, lead).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.POST, sprintPath(otherProject, otherSprint) + "/items",
+                Map.of("workItemId", ready5.getId()), lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.GET, "/api/projects/999999/sprints/" + sprint1.getId(), null, lead)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(reload(ready5).getSprintId()).isNull();
+    }
+
+    @Test
+    void anOutsiderCannotReadASprint() {
+        assertThat(call(HttpMethod.GET, sprintPath(project, sprint1), null, outsider).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void onlyTheStoryIsReadFromTheBody() {
+        Map<String, Object> body = new HashMap<>();
+        body.put("workItemId", ready5.getId());
+        body.put("state", "DONE");
+        body.put("sprintId", sprint2.getId());
+
+        ResponseEntity<JsonNode> planned = call(HttpMethod.POST, sprintPath(project, sprint1) + "/items", body, lead);
+
+        assertThat(planned.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(reload(ready5).getState()).isEqualTo(WorkItemState.TO_DO);
+        assertThat(reload(ready5).getSprintId()).isEqualTo(sprint1.getId());
+    }
+
+    @Test
+    void anAnonymousCallIsRefused() {
+        ResponseEntity<JsonNode> anonymous = http.exchange(sprintPath(project, sprint1) + "/items", HttpMethod.POST,
+                new HttpEntity<>(Map.of("workItemId", ready5.getId())), JsonNode.class);
+
+        assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
 }
