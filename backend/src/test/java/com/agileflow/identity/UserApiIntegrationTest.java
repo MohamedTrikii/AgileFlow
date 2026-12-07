@@ -7,6 +7,8 @@ import com.agileflow.identity.domain.AppUser;
 import com.agileflow.identity.domain.SystemRole;
 import com.agileflow.identity.infrastructure.JwtTokenIssuer;
 import com.agileflow.identity.infrastructure.UserRepository;
+import com.agileflow.project.infrastructure.ProjectRepository;
+import com.agileflow.team.infrastructure.TeamRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +38,12 @@ class UserApiIntegrationTest {
     UserRepository users;
 
     @Autowired
+    ProjectRepository projects;
+
+    @Autowired
+    TeamRepository teams;
+
+    @Autowired
     PasswordEncoder encoder;
 
     @Autowired
@@ -46,6 +54,9 @@ class UserApiIntegrationTest {
 
     @BeforeEach
     void seed() {
+        // Projects and teams left by other classes still reference users.
+        projects.deleteAll();
+        teams.deleteAll();
         users.deleteAll();
         admin = users.save(new AppUser("admin@agileflow.io", encoder.encode(PASSWORD), "Amina Admin", SystemRole.ADMIN));
         operator = users.save(

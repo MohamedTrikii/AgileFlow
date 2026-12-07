@@ -3,6 +3,7 @@ package com.agileflow.backlog.domain;
 import com.agileflow.common.error.ApiError;
 import com.agileflow.common.error.BusinessRuleException;
 import com.agileflow.common.error.ConflictException;
+import com.agileflow.identity.domain.AppUser;
 import com.agileflow.project.domain.Project;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -86,6 +87,16 @@ public class WorkItem {
     @Column(nullable = false)
     private int rank;
 
+    /** Who works on a story or a task (US-19); an active member of the project's team when assigned. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id")
+    private AppUser assignee;
+
+    /** Who takes over from the assignee (US-19); never alone, never the assignee. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "backup_id")
+    private AppUser backup;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -147,6 +158,37 @@ public class WorkItem {
     public void backToNew() {
         requireState(WorkItemState.READY, "go back to New");
         state = WorkItemState.NEW;
+    }
+
+    /**
+     * Gives a story or a task an assignee and a backup, replacing the previous pair (US-19); two nulls clear
+     * it. Both must be active members of the project's team, and the backup needs an assignee other than
+     * themselves. An id that is not such a member is refused the same way whether the user exists or not.
+     */
+    public void assign(Long assigneeId, Long backupId) {
+        if (!isAssignable()) {
+            throw new BusinessRuleException("assigneeId", "Only a user story or a task is assigned, not " + type.label());
+        }
+        if (backupId != null && assigneeId == null) {
+            throw new BusinessRuleException("backupId", "Choose an assignee before a backup");
+        }
+        AppUser newAssignee = assigneeId == null ? null : requireActiveMember("assigneeId", "The assignee", assigneeId);
+        AppUser newBackup = backupId == null ? null : requireActiveMember("backupId", "The backup", backupId);
+        if (backupId != null && backupId.equals(assigneeId)) {
+            throw new BusinessRuleException("backupId", "The backup must be someone other than the assignee");
+        }
+        this.assignee = newAssignee;
+        this.backup = newBackup;
+    }
+
+    /** Whether this type of item has an assignee and a backup: user stories and tasks (US-19). */
+    public boolean isAssignable() {
+        return type == WorkItemType.USER_STORY || type == WorkItemType.TASK;
+    }
+
+    private AppUser requireActiveMember(String field, String role, Long userId) {
+        return project.activeMember(userId).orElseThrow(() -> new BusinessRuleException(
+                field, role + " must be an active member of this project's team"));
     }
 
     private void requireState(WorkItemState expected, String action) {
@@ -296,6 +338,14 @@ public class WorkItem {
 
     public BigDecimal getRemainingHours() {
         return remainingHours;
+    }
+
+    public AppUser getAssignee() {
+        return assignee;
+    }
+
+    public AppUser getBackup() {
+        return backup;
     }
 
     public Instant getCreatedAt() {

@@ -19,6 +19,8 @@ const epic: WorkItem = {
   acceptanceCriteria: null,
   remainingHours: null,
   rank: 0,
+  assignee: null,
+  backup: null,
   createdAt: '2026-12-06T08:00:00Z',
   updatedAt: '2026-12-06T08:00:00Z',
 };
@@ -31,6 +33,8 @@ function backlog(canEdit: boolean, items: WorkItem[], canEditTasks = canEdit): B
     projectName: 'AgileFlow',
     canEdit,
     canEditTasks,
+    canAssign: false,
+    members: [],
     items,
   };
 }
@@ -360,6 +364,66 @@ describe('BacklogPage', () => {
 
       expect(el.querySelector('[aria-label^="Mark Ready"]')).toBeNull();
       expect(badge(el)).toBe('New');
+    });
+  });
+
+  describe('assignment (US-19)', () => {
+    const story: WorkItem = {
+      ...epic,
+      id: 4,
+      type: 'USER_STORY',
+      parentId: 2,
+      title: 'Plan it',
+      assignee: { id: 2, fullName: 'Karim Dev' },
+      backup: { id: 3, fullName: 'Nour PO' },
+    };
+    const members = [
+      { id: 2, fullName: 'Karim Dev' },
+      { id: 3, fullName: 'Nour PO' },
+    ];
+
+    it('shows the assignee and the backup of a story, and Unassigned otherwise', () => {
+      const task: WorkItem = {
+        ...story,
+        id: 5,
+        type: 'TASK',
+        parentId: 4,
+        assignee: null,
+        backup: null,
+      };
+      service.backlog.mockReturnValue(of(backlog(false, [epic, feature, story, task])));
+      const { el } = render();
+
+      const people = el.querySelector('[aria-label="Assigned to Karim Dev, backup Nour PO"]');
+      expect(people?.textContent).toContain('KD');
+      expect(people?.textContent).toContain('NP');
+      expect(el.querySelector('[aria-label="Unassigned"]')).not.toBeNull();
+      expect(el.querySelector('[aria-label^="Assign "]')).toBeNull();
+    });
+
+    it("lets the team lead assign, with the team's members, and shows the saved pair", () => {
+      service.backlog.mockReturnValue(
+        of({
+          ...backlog(false, [epic, feature, { ...story, assignee: null, backup: null }]),
+          canAssign: true,
+          members,
+        }),
+      );
+      dialog.open.mockReturnValue({ afterClosed: () => of(story) });
+      const { fixture, el } = render();
+
+      expect(el.querySelectorAll('[aria-label^="Assign "]')).toHaveLength(1);
+      (el.querySelector('[aria-label="Assign Plan it"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(dialog.open.mock.calls[0][1].data).toEqual({
+        projectId: 7,
+        item: { ...story, assignee: null, backup: null },
+        members,
+      });
+      expect(
+        el.querySelector('[aria-label="Assigned to Karim Dev, backup Nour PO"]'),
+      ).not.toBeNull();
     });
   });
 });

@@ -165,6 +165,33 @@
       >
     }
     <span class="state" [attr.data-state]="node.item.state">{{ stateLabel(node.item) }}</span>
+    @if (isAssignable(node.item)) {
+      <span class="people" [attr.aria-label]="assignmentLabel(node.item)">
+        @if (node.item.assignee; as assignee) {
+          <span class="avatar" [matTooltip]="'Assignee: ' + assignee.fullName">{{
+            initials(assignee)
+          }}</span>
+          @if (node.item.backup; as backup) {
+            <span class="avatar backup" [matTooltip]="'Backup: ' + backup.fullName">{{
+              initials(backup)
+            }}</span>
+          }
+        } @else {
+          <span class="unassigned">Unassigned</span>
+        }
+      </span>
+      @if (backlog.canAssign) {
+        <button
+          mat-icon-button
+          type="button"
+          matTooltip="Assign"
+          [attr.aria-label]="'Assign ' + node.item.title"
+          (click)="assign(node.item)"
+        >
+          <mat-icon>person_add</mat-icon>
+        </button>
+      }
+    }
     @if (canChangeReadiness(backlog, node.item)) {
       <button
         mat-stroked-button
