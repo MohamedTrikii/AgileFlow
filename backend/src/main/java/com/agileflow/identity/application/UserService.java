@@ -20,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
-    private static final int MIN_PASSWORD_LENGTH = 8;
-    private static final int MAX_PASSWORD_LENGTH = 128;
+    private static final String PASSWORD_LENGTH_MESSAGE = "Password must be between " + AppUser.MIN_PASSWORD_LENGTH
+            + " and " + AppUser.MAX_PASSWORD_LENGTH + " characters";
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
@@ -117,9 +117,9 @@ public class UserService {
     }
 
     private static void validatePasswordLength(String password) {
-        if (password.length() < MIN_PASSWORD_LENGTH || password.length() > MAX_PASSWORD_LENGTH) {
+        if (password.length() < AppUser.MIN_PASSWORD_LENGTH || password.length() > AppUser.MAX_PASSWORD_LENGTH) {
             throw new BusinessRuleException(
-                    "password", "Password must be between " + MIN_PASSWORD_LENGTH + " and " + MAX_PASSWORD_LENGTH + " characters");
+                    "password", PASSWORD_LENGTH_MESSAGE);
         }
     }
 }

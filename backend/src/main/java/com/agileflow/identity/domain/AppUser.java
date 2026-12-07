@@ -19,17 +19,22 @@ import java.util.Objects;
 @Table(name = "app_user")
 public class AppUser {
 
+    public static final int MAX_EMAIL_LENGTH = 254;
+    public static final int MAX_FULL_NAME_LENGTH = 120;
+    public static final int MIN_PASSWORD_LENGTH = 8;
+    public static final int MAX_PASSWORD_LENGTH = 128;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 254)
+    @Column(nullable = false, unique = true, length = MAX_EMAIL_LENGTH)
     private String email;
 
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
-    @Column(name = "full_name", nullable = false, length = 120)
+    @Column(name = "full_name", nullable = false, length = MAX_FULL_NAME_LENGTH)
     private String fullName;
 
     @Enumerated(EnumType.STRING)
