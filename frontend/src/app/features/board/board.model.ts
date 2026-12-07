@@ -42,3 +42,33 @@ export function columns(cards: readonly BoardCard[]): BoardColumn[] {
     cards: cards.filter((card) => card.item.state === state),
   }));
 }
+
+/** A move one column on the board (US-21), as the server names it. */
+export type BoardMove = 'forward' | 'back';
+
+/**
+ * Where a move takes an item, or null when the server refuses it (US-21): one column at a time, a task on to
+ * Done, never a story (the product owner accepts it, US-22), and Done never moves.
+ */
+export function moveTarget(item: WorkItem, move: BoardMove): WorkItemState | null {
+  const index = BOARD_STATES.findIndex(({ state }) => state === item.state);
+  if (index < 0 || item.state === 'DONE') {
+    return null;
+  }
+  const target = BOARD_STATES[index + (move === 'forward' ? 1 : -1)]?.state ?? null;
+  return target === 'DONE' && item.type !== 'TASK' ? null : target;
+}
+
+/** The move that takes a card to the column of `state`, or null when none does. */
+export function moveTo(card: BoardCard, state: WorkItemState): BoardMove | null {
+  if (!card.canMove) {
+    return null;
+  }
+  const moves: BoardMove[] = ['forward', 'back'];
+  return moves.find((move) => moveTarget(card.item, move) === state) ?? null;
+}
+
+/** The title of the column of `state`. */
+export function columnTitle(state: WorkItemState): string {
+  return BOARD_STATES.find((column) => column.state === state)?.title ?? state;
+}

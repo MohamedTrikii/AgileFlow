@@ -225,6 +225,23 @@ public class WorkItem {
         sprintId = null;
     }
 
+    /**
+     * Moves a story or a task of the active sprint one column on the board (US-21). {@code from} is the state the
+     * caller saw: if the item has moved since, nothing changes. Who may move it is the caller's to check.
+     */
+    public void move(BoardMove move, WorkItemState from, Long activeSprint) {
+        if (activeSprint == null || !isIn(activeSprint)) {
+            throw new ConflictException("state", "Only an item of the active sprint moves on the board");
+        }
+        if (from != state) {
+            throw new ConflictException("state", "This item has moved since your board was loaded: it is now " + state);
+        }
+        state = move.target(type, state).orElseThrow(() -> new ConflictException("state",
+                "This item is " + state + " and cannot move " + move.label()
+                        + (state == WorkItemState.IN_REVIEW && type == WorkItemType.USER_STORY
+                                ? ": the product owner accepts it" : "")));
+    }
+
     /** Whether the item was accepted (US-22): it never changes again. */
     public boolean isDone() {
         return state == WorkItemState.DONE;

@@ -9,6 +9,7 @@ import com.agileflow.backlog.api.SprintOutcomeResponse;
 import com.agileflow.backlog.api.UpdateWorkItemRequest;
 import com.agileflow.backlog.api.WorkItemResponse;
 import com.agileflow.backlog.domain.BacklogRanking;
+import com.agileflow.backlog.domain.BoardMove;
 import com.agileflow.backlog.domain.WorkItem;
 import com.agileflow.backlog.domain.WorkItemState;
 import com.agileflow.backlog.domain.WorkItemType;
@@ -235,6 +236,25 @@ public class BacklogService {
                         item.getType() == WorkItemType.TASK ? item.getParentTitle() : null,
                         item.isWorkedOnBy(userId)))
                 .toList();
+    }
+
+    /**
+     * Moves a story or a task of the active sprint one column (US-21) for its assignee or its backup. The item is
+     * read under a row lock, then who may move it is checked before its state. For the board: the caller has
+     * checked that the actor sees the project.
+     */
+    @Transactional
+    public void moveOnBoard(Long projectId, Long itemId, BoardMove move, WorkItemState from, Long activeSprint,
+            Long userId) {
+        WorkItem item = workItems.lockByIdAndProjectId(itemId, projectId)
+                .orElseThrow(() -> new NotFoundException("Work item " + itemId + " not found in this project"));
+        if (!item.isWorkedOnBy(userId)) {
+            throw new ForbiddenException("Only the assignee or the backup of this item moves it on the board");
+        }
+        item.move(move, from, activeSprint);
+        workItems.saveAndFlush(item);
+        log.info("Board move: id={} {} {} -> {} projectId={} by userId={}",
+                itemId, move.label(), from, item.getState(), projectId, userId);
     }
 
     /** The story points planned in each sprint of the project; a sprint without items is absent. */

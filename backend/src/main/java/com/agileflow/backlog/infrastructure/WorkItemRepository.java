@@ -18,6 +18,11 @@ public interface WorkItemRepository extends JpaRepository<WorkItem, Long> {
 
     Optional<WorkItem> findByIdAndProjectId(Long id, Long projectId);
 
+    /** An item of a project, locked until the transaction ends, so two moves of it run one after the other (US-21). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select w from WorkItem w where w.id = :id and w.project.id = :projectId")
+    Optional<WorkItem> lockByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
+
     /** Every item planned in a sprint: its stories and their tasks (US-18). */
     List<WorkItem> findBySprintId(Long sprintId);
 

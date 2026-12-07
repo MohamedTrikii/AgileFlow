@@ -64,7 +64,7 @@ function board(change: Partial<Board> = {}): Board {
 }
 
 describe('BoardPage', () => {
-  const service = { board: vi.fn() };
+  const service = { board: vi.fn(), move: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -172,5 +172,98 @@ describe('BoardPage', () => {
 
     expect(el.textContent).toContain('Could not load the board');
     expect(el.querySelector('[data-column]')).toBeNull();
+  });
+
+  describe('moves (US-21)', () => {
+    function cardEl(el: HTMLElement, id: number): HTMLElement {
+      return el.querySelector(`[data-card="${id}"]`) as HTMLElement;
+    }
+
+    it('shows arrows only on the cards the user may move, towards allowed columns', () => {
+      service.board.mockReturnValue(of(board()));
+      const { el } = render();
+
+      const storyCard = cardEl(el, 30);
+      expect(storyCard.querySelector('[data-action="forward"]')?.getAttribute('aria-label')).toBe(
+        'Move Plan a sprint to In progress',
+      );
+      expect(storyCard.querySelector('[data-action="back"]')).toBeNull();
+      expect(cardEl(el, 31).querySelector('[data-action]')).toBeNull();
+      expect(cardEl(el, 32).querySelector('[data-action]')).toBeNull();
+    });
+
+    it('moves a card with its arrow and shows the board the server answers', () => {
+      service.board.mockReturnValue(of(board()));
+      service.move.mockReturnValue(
+        of(
+          board({
+            cards: [{ item: { ...story, state: 'IN_PROGRESS' }, storyTitle: null, canMove: true }],
+          }),
+        ),
+      );
+      const { fixture, el } = render();
+
+      (cardEl(el, 30).querySelector('[data-action="forward"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(service.move).toHaveBeenCalledWith(7, 30, 'forward', 'TO_DO');
+      expect(column(el, 'IN_PROGRESS').querySelector('[data-card="30"]')).not.toBeNull();
+      expect(cardEl(el, 30).querySelector('[data-action="back"]')).not.toBeNull();
+    });
+
+    it('a refused move says why and shows the board as the server has it', () => {
+      service.board.mockReturnValue(of(board()));
+      const { fixture, el } = render();
+      service.move.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                message: 'This item has moved since your board was loaded: it is now IN_PROGRESS',
+              },
+            }),
+        ),
+      );
+      service.board.mockReturnValue(
+        of(
+          board({
+            cards: [{ item: { ...story, state: 'IN_PROGRESS' }, storyTitle: null, canMove: true }],
+          }),
+        ),
+      );
+
+      (cardEl(el, 30).querySelector('[data-action="forward"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('The card was not moved');
+      expect(service.board).toHaveBeenCalledTimes(2);
+      expect(column(el, 'IN_PROGRESS').querySelector('[data-card="30"]')).not.toBeNull();
+    });
+
+    it('a drop on the next column moves the card; other columns refuse it', () => {
+      service.board.mockReturnValue(of(board()));
+      service.move.mockReturnValue(of(board()));
+      const { fixture } = render();
+      const page = fixture.componentInstance;
+      const mine = board().cards[0];
+      const list = (state: string) => ({ data: state });
+
+      expect(page['canEnter']({ data: mine } as never, list('IN_PROGRESS') as never)).toBe(true);
+      expect(page['canEnter']({ data: mine } as never, list('IN_REVIEW') as never)).toBe(false);
+      expect(
+        page['canEnter']({ data: board().cards[1] } as never, list('IN_REVIEW') as never),
+      ).toBe(false);
+
+      const from = list('TO_DO');
+      page['drop']({ item: { data: mine }, previousContainer: from, container: from } as never);
+      expect(service.move).not.toHaveBeenCalled();
+      page['drop']({
+        item: { data: mine },
+        previousContainer: from,
+        container: list('IN_PROGRESS'),
+      } as never);
+      expect(service.move).toHaveBeenCalledWith(7, 30, 'forward', 'TO_DO');
+    });
   });
 });
