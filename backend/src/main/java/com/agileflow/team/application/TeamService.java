@@ -40,16 +40,19 @@ public class TeamService {
         this.userService = userService;
     }
 
-    /** Lists all teams ordered by name. */
+    /** Teams the actor may see, ordered by name: every team for an administrator, otherwise their own teams. */
     @Transactional(readOnly = true)
-    public List<TeamSummaryResponse> listTeams() {
-        return teams.findAllByOrderByNameAsc().stream().map(TeamSummaryResponse::from).toList();
+    public List<TeamSummaryResponse> listTeams(AuthenticatedUser actor) {
+        List<Team> visible = actor.admin()
+                ? teams.findAllByOrderByNameAsc()
+                : teams.findAllByIdInOrderByNameAsc(teams.findTeamIdsByMemberUserId(actor.userId()));
+        return visible.stream().map(TeamSummaryResponse::from).toList();
     }
 
-    /** Returns one team with all its members and leadership status. */
+    /** Returns one team with all its members and leadership status, if the actor may see it. */
     @Transactional(readOnly = true)
-    public TeamDetailResponse getTeam(Long teamId) {
-        return TeamDetailResponse.from(findTeamOrThrow(teamId));
+    public TeamDetailResponse getTeam(Long teamId, AuthenticatedUser actor) {
+        return TeamDetailResponse.from(findVisibleTeam(teamId, actor));
     }
 
     /** Creates a new team with a unique name and optionally assigns its initial Project Manager. */
@@ -69,10 +72,10 @@ public class TeamService {
         return TeamDetailResponse.from(saved);
     }
 
-    /** Lists all members of a team. */
+    /** Lists all members of a team, if the actor may see it. */
     @Transactional(readOnly = true)
-    public List<TeamMemberResponse> listMembers(Long teamId) {
-        return findTeamOrThrow(teamId).getMembers().stream().map(TeamMemberResponse::from).toList();
+    public List<TeamMemberResponse> listMembers(Long teamId, AuthenticatedUser actor) {
+        return findVisibleTeam(teamId, actor).getMembers().stream().map(TeamMemberResponse::from).toList();
     }
 
     /** Lists active users who are not yet members of this team (for the Add Member dropdown). */
@@ -150,6 +153,15 @@ public class TeamService {
     private Team findTeamOrThrow(Long teamId) {
         return teams.findWithMembersById(teamId)
                 .orElseThrow(() -> new NotFoundException("Team " + teamId + " not found"));
+    }
+
+    /** A team is seen by an administrator and by its own members only: its member list holds their emails. */
+    private Team findVisibleTeam(Long teamId, AuthenticatedUser actor) {
+        Team team = findTeamOrThrow(teamId);
+        if (!actor.admin() && !team.isMember(actor.userId())) {
+            throw new ForbiddenException("Only an administrator or a member of this team can see it");
+        }
+        return team;
     }
 
     private static void ensureCanManageMembers(Team team, AuthenticatedUser actor) {
