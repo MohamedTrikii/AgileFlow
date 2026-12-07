@@ -14,6 +14,19 @@ permissions:
   contents: read
 
 jobs:
+  traceability:
+    name: Requirements traceability
+    # main holds one commit per sprint, not the Task commits the check reads: it runs on PRs and develop.
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Every requirement traced to its spec, tests and delivery
+        run: scripts/quality/check-traceability.sh
+
   backend:
     name: Backend (Maven verify)
     runs-on: ubuntu-latest

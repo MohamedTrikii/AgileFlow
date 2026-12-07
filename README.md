@@ -15,7 +15,7 @@ AgileFlow is an Agile project management application: product backlog (epic → 
 ## Branches
 - `main` — protected; the initial commit, then **one commit per sprint**: `Sprint 1 — v0.1.0`, `Sprint 2 — v0.2.0`, … each tagged and released.
 - `develop` — **one numbered commit per finished task**, in delivery order: `Task 01 — TS-01 …` to `Task 31 — TS-08 …`. Each message explains the task and lists its original step commits.
-- `mohamed`, `amina`, `molka`, `tasnime` — one branch per team member, where the six step commits of each task are made and reviewed through a PR (see [CONTRIBUTING](CONTRIBUTING.md)).
+- `<ID>-<short-name>` — one branch per task (`TS-09-traceability`), started from `develop`, where its six step commits are made and reviewed through a PR, then deleted once integrated (see [CONTRIBUTING](CONTRIBUTING.md)).
 
 ```
 main     ● initial ── ● Sprint 1 — v0.1.0 ── ● Sprint 2 — v0.2.0
