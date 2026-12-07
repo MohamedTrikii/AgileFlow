@@ -15,10 +15,12 @@ public record SprintResponse(
         @Schema(example = "2027-01-04") LocalDate startDate,
         @Schema(example = "2027-01-15") LocalDate endDate,
         @Schema(example = "30", description = "In story points") int capacity,
-        @Schema(example = "PLANNED") SprintState state) {
+        @Schema(example = "PLANNED") SprintState state,
+        @Schema(example = "21", description = "Story points of its user stories (US-16)") int load) {
 
-    public static SprintResponse from(Sprint sprint) {
+    /** The sprint with {@code load} story points planned in it. */
+    public static SprintResponse from(Sprint sprint, int load) {
         return new SprintResponse(sprint.getId(), sprint.getRelease().getId(), sprint.getName(), sprint.getGoal(),
-                sprint.getStartDate(), sprint.getEndDate(), sprint.getCapacity(), sprint.getState());
+                sprint.getStartDate(), sprint.getEndDate(), sprint.getCapacity(), sprint.getState(), load);
     }
 }

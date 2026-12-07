@@ -1,3 +1,5 @@
+import { WorkItem } from '../backlog/backlog.model';
+
 /** Same limits as the backend (US-14, US-15). */
 export const NAME_MIN = 3;
 export const NAME_MAX = 80;
@@ -25,6 +27,8 @@ export interface Sprint {
   /** In story points. */
   readonly capacity: number;
   readonly state: SprintState;
+  /** Story points of its user stories (US-16). */
+  readonly load: number;
 }
 
 /** A release of a project's planning, with its sprints by start date; dates are `yyyy-MM-dd`, both inclusive. */
@@ -81,4 +85,40 @@ export function addSprint(releases: readonly Release[], added: Sprint): Release[
 
 export function weeksLabel(weeks: number): string {
   return weeks === 1 ? '1 week' : `${weeks} weeks`;
+}
+
+/** One sprint as its planning screen shows it (US-16). */
+export interface SprintPlan {
+  readonly projectId: number;
+  readonly projectKey: string;
+  readonly projectName: string;
+  /** Whether the caller may plan: the team lead or an administrator. */
+  readonly canManage: boolean;
+  readonly sprint: Sprint;
+  /** The sprint's user stories, in backlog order. */
+  readonly stories: readonly WorkItem[];
+  /** The project's Ready stories, in backlog order. */
+  readonly candidates: readonly WorkItem[];
+}
+
+/** How full a sprint is: its load against its capacity (US-16). */
+export interface LoadGauge {
+  /** Width of the bar, 0 to 100, capped when over capacity. */
+  readonly percent: number;
+  readonly over: boolean;
+  /** Points left before the capacity, or beyond it (negative). */
+  readonly remaining: number;
+}
+
+export function loadGauge(load: number, capacity: number): LoadGauge {
+  return {
+    percent: Math.min(100, Math.round((load / capacity) * 100)),
+    over: load > capacity,
+    remaining: capacity - load,
+  };
+}
+
+/** Whether the team lead may still change what a sprint holds: only before it starts. */
+export function isOpenForPlanning(sprint: Sprint): boolean {
+  return sprint.state === 'PLANNED';
 }

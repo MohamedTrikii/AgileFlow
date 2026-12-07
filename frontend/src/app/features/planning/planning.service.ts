@@ -7,9 +7,10 @@ import {
   Planning,
   Release,
   Sprint,
+  SprintPlan,
 } from './planning.model';
 
-/** API operations for a project's planning (US-14, US-15). */
+/** API operations for a project's planning (US-14 to US-16). */
 @Injectable({ providedIn: 'root' })
 export class PlanningService {
   private readonly api = inject(ApiService);
@@ -29,5 +30,24 @@ export class PlanningService {
     payload: CreateSprintPayload,
   ): Observable<Sprint> {
     return this.api.post<Sprint>(`/projects/${projectId}/releases/${releaseId}/sprints`, payload);
+  }
+
+  /** A sprint with its stories and the Ready stories that may join them (US-16). */
+  sprint(projectId: number, sprintId: number): Observable<SprintPlan> {
+    return this.api.get<SprintPlan>(`/projects/${projectId}/sprints/${sprintId}`);
+  }
+
+  /** Plans a Ready story in the sprint; its tasks follow it (US-16). */
+  planItem(projectId: number, sprintId: number, workItemId: number): Observable<SprintPlan> {
+    return this.api.post<SprintPlan>(`/projects/${projectId}/sprints/${sprintId}/items`, {
+      workItemId,
+    });
+  }
+
+  /** Takes a story out of the sprint, back to Ready (US-16). */
+  unplanItem(projectId: number, sprintId: number, workItemId: number): Observable<SprintPlan> {
+    return this.api.delete<SprintPlan>(
+      `/projects/${projectId}/sprints/${sprintId}/items/${workItemId}`,
+    );
   }
 }

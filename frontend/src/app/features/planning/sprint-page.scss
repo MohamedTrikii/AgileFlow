@@ -1,0 +1,160 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  color: var(--af-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--af-primary);
+  }
+}
+
+.header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.goal {
+  margin: 0.35rem 0 0;
+  font-style: italic;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  padding: 4rem 0;
+}
+
+.hint {
+  color: var(--af-muted);
+  font-size: 0.875rem;
+}
+
+.state {
+  margin-left: 0.5rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--af-muted);
+  border: 1px solid var(--af-border);
+}
+
+[data-state='ACTIVE'] {
+  color: var(--af-status-active);
+  border-color: currentColor;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.column h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.stories {
+  display: grid;
+  gap: 0.5rem;
+  min-height: 4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--af-border);
+  border-radius: 10px;
+  background: var(--af-surface);
+}
+
+.story.cdk-drag-preview {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+}
+
+.story.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+.card {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.title {
+  flex: 1 1 auto;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.priority {
+  --c: var(--af-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 12%, white);
+}
+
+[data-priority='MUST'] {
+  --c: var(--af-danger);
+}
+
+[data-priority='SHOULD'] {
+  --c: var(--af-status-on-hold);
+}
+
+[data-priority='COULD'] {
+  --c: var(--af-status-completed);
+}
+
+.avatar,
+.points {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.avatar {
+  color: var(--af-primary);
+  background: var(--af-primary-soft);
+}
+
+.points {
+  color: var(--af-text);
+  background: var(--af-bg);
+  border: 1px solid var(--af-border);
+}
+
+.empty {
+  padding: 1rem;
+  text-align: center;
+  color: var(--af-muted);
+  font-size: 0.875rem;
+  border: 1px dashed var(--af-border);
+  border-radius: 10px;
+}

@@ -53,6 +53,7 @@ describe('planning model', () => {
       endDate: '2027-01-15',
       capacity: 30,
       state: 'PLANNED',
+      load: 0,
     };
     const s2: Sprint = { ...s1, id: 11, name: 'Sprint 2', startDate: '2027-01-18' };
     const releases = [{ ...r1, sprints: [s2] }, r3];

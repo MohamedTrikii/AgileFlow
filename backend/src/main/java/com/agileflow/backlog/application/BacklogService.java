@@ -10,6 +10,7 @@ import com.agileflow.backlog.domain.BacklogRanking;
 import com.agileflow.backlog.domain.WorkItem;
 import com.agileflow.backlog.domain.WorkItemState;
 import com.agileflow.backlog.domain.WorkItemType;
+import com.agileflow.backlog.infrastructure.SprintLoad;
 import com.agileflow.backlog.infrastructure.WorkItemRepository;
 import com.agileflow.common.error.ForbiddenException;
 import com.agileflow.common.error.NotFoundException;
@@ -20,7 +21,10 @@ import com.agileflow.project.domain.Project;
 import com.agileflow.team.domain.TeamMember;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -156,6 +160,61 @@ public class BacklogService {
         log.info("Work item state: id={} {} -> {} projectId={} by userId={}",
                 id, from, saved.getState(), projectId, actor.userId());
         return WorkItemResponse.from(saved);
+    }
+
+    // --- For the planning (US-16): the caller has already checked who may, and locked the planning. ---
+
+    /** Plans a Ready story of the project in {@code sprintId}; its tasks follow it. */
+    @Transactional
+    public void planInSprint(Long projectId, Long itemId, Long sprintId) {
+        WorkItem story = findInProject(projectId, itemId);
+        story.planIn(sprintId);
+        moveTasksWith(story);
+        log.info("Work item planned: id={} sprintId={} projectId={}", itemId, sprintId, projectId);
+    }
+
+    /** Takes a story of {@code sprintId} back to Ready in the backlog; its tasks follow it. */
+    @Transactional
+    public void unplanFromSprint(Long projectId, Long itemId, Long sprintId) {
+        WorkItem story = findInProject(projectId, itemId);
+        story.unplanFrom(sprintId);
+        moveTasksWith(story);
+        log.info("Work item unplanned: id={} sprintId={} projectId={}", itemId, sprintId, projectId);
+    }
+
+    /** The user stories of a sprint, then the project's Ready stories, each in backlog order. */
+    @Transactional(readOnly = true)
+    public SprintStories sprintStories(Long projectId, Long sprintId) {
+        List<WorkItem> stories = BacklogRanking.inBacklogOrder(workItems.findByProjectIdOrderByRankAscIdAsc(projectId))
+                .stream()
+                .filter(item -> item.getType() == WorkItemType.USER_STORY)
+                .toList();
+        return new SprintStories(
+                stories.stream().filter(story -> story.isIn(sprintId)).map(WorkItemResponse::from).toList(),
+                stories.stream().filter(story -> story.getState() == WorkItemState.READY)
+                        .map(WorkItemResponse::from).toList());
+    }
+
+    /** The story points planned in each sprint of the project; a sprint without items is absent. */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> loadBySprint(Long projectId) {
+        return workItems.loadBySprint(projectId).stream()
+                .collect(Collectors.toMap(SprintLoad::getSprintId, load -> load.getPoints().intValue()));
+    }
+
+    /** The stories of a sprint and the Ready stories that may join them, in backlog order. */
+    public record SprintStories(List<WorkItemResponse> planned, List<WorkItemResponse> candidates) {
+
+        /** The sum of the planned stories' points. */
+        public int load() {
+            return planned.stream().map(WorkItemResponse::storyPoints).filter(Objects::nonNull)
+                    .mapToInt(Integer::intValue).sum();
+        }
+    }
+
+    private void moveTasksWith(WorkItem story) {
+        workItems.findByParentIdOrderByRankAscIdAsc(story.getId()).forEach(WorkItem::followStory);
+        workItems.flush();
     }
 
     /** The group of items under {@code parentId} (the project's epics when null), locked for this transaction. */

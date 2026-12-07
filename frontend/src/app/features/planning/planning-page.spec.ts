@@ -134,6 +134,7 @@ describe('PlanningPage', () => {
       endDate: '2027-01-15',
       capacity: 30,
       state: 'PLANNED',
+      load: 0,
     };
     const sprint2: Sprint = { ...sprint1, id: 11, name: 'Sprint 2', startDate: '2027-01-18' };
 
@@ -146,7 +147,7 @@ describe('PlanningPage', () => {
       expect(sprint?.textContent).toContain('Sprint 1');
       expect(sprint?.textContent).toContain('Jan 15, 2027');
       expect(sprint?.textContent).toContain('Plan releases');
-      expect(sprint?.textContent).toContain('30 pts capacity');
+      expect(sprint?.textContent).toContain('0 / 30 pts');
       expect(sprint?.querySelector('.state')?.textContent?.trim()).toBe('Planned');
       expect(rows[1].textContent).toContain('No sprint in this release yet.');
     });

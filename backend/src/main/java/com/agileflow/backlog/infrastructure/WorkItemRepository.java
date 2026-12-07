@@ -18,6 +18,14 @@ public interface WorkItemRepository extends JpaRepository<WorkItem, Long> {
 
     Optional<WorkItem> findByIdAndProjectId(Long id, Long projectId);
 
+    /** The children of an item, in rank order. */
+    List<WorkItem> findByParentIdOrderByRankAscIdAsc(Long parentId);
+
+    /** The story points planned in each sprint of a project that has any item (US-16); tasks have no points. */
+    @Query("select w.sprintId as sprintId, coalesce(sum(w.storyPoints), 0) as points from WorkItem w "
+            + "where w.project.id = :projectId and w.sprintId is not null group by w.sprintId")
+    List<SprintLoad> loadBySprint(@Param("projectId") Long projectId);
+
     /**
      * The epics of a project in rank order, locked until the transaction ends, so two reorders or creations
      * in the same group run one after the other.
