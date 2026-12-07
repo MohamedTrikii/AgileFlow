@@ -13,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { errorMessage } from '../../core/api/api-error';
 import { EmptyState, ErrorState } from '../../shared/states';
 import { initials, TYPE_LABELS, WorkItem } from '../backlog/backlog.model';
@@ -47,6 +48,9 @@ export class BoardPage implements OnInit {
   protected readonly board = signal<Board | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+  /** A refresh that failed while the board was shown: the board stays, with this message above it. */
+  protected readonly refreshError = signal<string | null>(null);
+  protected readonly refreshing = signal(false);
 
   protected readonly columns = computed(() => columns(this.board()?.cards ?? []));
   protected readonly initials = initials;
@@ -57,6 +61,23 @@ export class BoardPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  /** Reloads the board in place; on failure the board stays as it was, with the reason above it. */
+  protected refresh(): void {
+    if (this.refreshing()) {
+      return;
+    }
+    this.refreshing.set(true);
+    this.refreshError.set(null);
+    this.service
+      .board(Number(this.id()))
+      .pipe(finalize(() => this.refreshing.set(false)))
+      .subscribe({
+        next: (board) => this.board.set(board),
+        error: (err: unknown) =>
+          this.refreshError.set(`The board was not refreshed: ${errorMessage(err)}`),
+      });
   }
 
   protected load(): void {

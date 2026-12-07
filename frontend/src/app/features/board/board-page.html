@@ -23,11 +23,24 @@
       </div>
       <div class="header-actions">
         <app-load-bar [load]="sprint.load" [capacity]="sprint.capacity" />
-        <button mat-stroked-button type="button" data-action="refresh" (click)="load()">
+        <button
+          mat-stroked-button
+          type="button"
+          data-action="refresh"
+          [disabled]="refreshing()"
+          (click)="refresh()"
+        >
           <mat-icon>refresh</mat-icon> Refresh
         </button>
       </div>
     </section>
+
+    @if (refreshError(); as message) {
+      <div class="banner error" role="alert">
+        <mat-icon>error</mat-icon>
+        <span>{{ message }}</span>
+      </div>
+    }
 
     <div class="board">
       @for (column of columns(); track column.state) {
