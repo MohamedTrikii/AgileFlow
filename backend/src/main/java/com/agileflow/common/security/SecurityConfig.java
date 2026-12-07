@@ -1,7 +1,8 @@
 package com.agileflow.common.security;
 
+import com.agileflow.identity.application.TokenIssuer;
+import com.agileflow.identity.domain.SystemRole;
 import com.agileflow.identity.infrastructure.JwtProperties;
-import com.agileflow.identity.infrastructure.JwtTokenIssuer;
 import java.nio.charset.StandardCharsets;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.context.annotation.Bean;
@@ -30,6 +31,8 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    private static final String ADMIN = SystemRole.ADMIN.name();
+
     private static final String[] PUBLIC_GET = {
         "/actuator/health/**", "/actuator/info", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"
     };
@@ -45,8 +48,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers("/api/users/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/teams").hasRole("ADMIN")
+                        .requestMatchers("/api/users/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/teams").hasRole(ADMIN)
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(rolesConverter()))
@@ -67,7 +70,7 @@ public class SecurityConfig {
 
     private static JwtAuthenticationConverter rolesConverter() {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
-        authorities.setAuthoritiesClaimName(JwtTokenIssuer.CLAIM_ROLES);
+        authorities.setAuthoritiesClaimName(TokenIssuer.CLAIM_ROLES);
         authorities.setAuthorityPrefix("ROLE_");
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(authorities);
