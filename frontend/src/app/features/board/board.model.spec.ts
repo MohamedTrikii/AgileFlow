@@ -1,5 +1,5 @@
 import { WorkItem } from '../backlog/backlog.model';
-import { BoardCard, columns } from './board.model';
+import { BoardCard, columns, moveTarget, moveTo } from './board.model';
 
 const base: WorkItem = {
   id: 1,
@@ -47,5 +47,43 @@ describe('columns', () => {
       [],
       [4],
     ]);
+  });
+});
+
+describe('moveTarget', () => {
+  const task: WorkItem = { ...base, type: 'TASK', storyPoints: null, remainingHours: 2 };
+
+  it('goes one column forward or back', () => {
+    expect(moveTarget({ ...base, state: 'TO_DO' }, 'forward')).toBe('IN_PROGRESS');
+    expect(moveTarget({ ...base, state: 'IN_PROGRESS' }, 'forward')).toBe('IN_REVIEW');
+    expect(moveTarget({ ...base, state: 'IN_REVIEW' }, 'back')).toBe('IN_PROGRESS');
+    expect(moveTarget({ ...base, state: 'IN_PROGRESS' }, 'back')).toBe('TO_DO');
+  });
+
+  it('takes a task on to Done, never a story', () => {
+    expect(moveTarget({ ...task, state: 'IN_REVIEW' }, 'forward')).toBe('DONE');
+    expect(moveTarget({ ...base, state: 'IN_REVIEW' }, 'forward')).toBeNull();
+  });
+
+  it('never moves back from To do nor out of Done', () => {
+    expect(moveTarget({ ...base, state: 'TO_DO' }, 'back')).toBeNull();
+    expect(moveTarget({ ...task, state: 'DONE' }, 'back')).toBeNull();
+    expect(moveTarget({ ...task, state: 'DONE' }, 'forward')).toBeNull();
+    expect(moveTarget({ ...base, state: 'READY' }, 'forward')).toBeNull();
+  });
+});
+
+describe('moveTo', () => {
+  it('finds the move that reaches a column, for a card the user may move', () => {
+    const mine: BoardCard = { ...card(1, 'IN_PROGRESS'), canMove: true };
+
+    expect(moveTo(mine, 'IN_REVIEW')).toBe('forward');
+    expect(moveTo(mine, 'TO_DO')).toBe('back');
+    expect(moveTo(mine, 'DONE')).toBeNull();
+    expect(moveTo(mine, 'IN_PROGRESS')).toBeNull();
+  });
+
+  it('never moves a card of someone else', () => {
+    expect(moveTo(card(1, 'IN_PROGRESS'), 'IN_REVIEW')).toBeNull();
   });
 });
