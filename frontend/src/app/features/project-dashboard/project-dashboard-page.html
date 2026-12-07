@@ -1,0 +1,226 @@
+<a class="back" [routerLink]="['/projects', id()]">
+  <mat-icon>arrow_back</mat-icon> Back to the project
+</a>
+
+@if (error(); as message) {
+  <app-error-state title="Could not load the dashboard" [message]="message" (retry)="load()" />
+} @else if (loading()) {
+  <div class="loading" role="status" aria-label="Loading the dashboard">
+    <mat-spinner diameter="36" />
+  </div>
+} @else if (dashboard(); as d) {
+  <section class="page-header">
+    <h1>Dashboard · {{ d.projectKey }}</h1>
+    @if (d.sprint; as sprint) {
+      <p>
+        {{ sprint.name }} ({{ sprint.state === 'ACTIVE' ? 'active' : 'closed' }}) ·
+        {{ sprint.startDate | date: 'mediumDate' }} → {{ sprint.endDate | date: 'mediumDate' }} · as
+        of {{ d.today | date: 'mediumDate' }}
+      </p>
+    }
+  </section>
+
+  @if (d.sprint) {
+    <div class="tiles">
+      <section class="tile" data-tile="progress" aria-labelledby="progress-title">
+        <h2 id="progress-title">Sprint progress</h2>
+        <p class="hero">
+          {{ d.progress.donePoints }} <span class="of">of {{ d.progress.totalPoints }} pts</span>
+        </p>
+        <div
+          class="meter"
+          role="meter"
+          aria-label="Points done"
+          [attr.aria-valuenow]="d.progress.donePoints"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="d.progress.totalPoints"
+          [attr.aria-valuetext]="percent() + '% of the points done'"
+        >
+          <span class="fill" [style.width.%]="percent()"></span>
+        </div>
+        <p class="sub">
+          {{ percent() }}% · {{ d.progress.doneStories }} of {{ d.progress.totalStories }} stories
+          done
+        </p>
+      </section>
+
+      <section class="tile" data-tile="late" aria-labelledby="late-title">
+        <h2 id="late-title">Late items</h2>
+        <p class="hero" [class.warning]="d.lateItems > 0">
+          @if (d.lateItems > 0) {
+            <mat-icon aria-hidden="true">warning</mat-icon>
+          }
+          {{ d.lateItems }}
+        </p>
+        <p class="sub">
+          @if (d.lateItems > 0) {
+            Not Done after the sprint's end date
+          } @else {
+            Nothing late
+          }
+        </p>
+      </section>
+    </div>
+
+    <section class="panel" data-panel="burndown" aria-labelledby="burndown-title">
+      <div class="panel-head">
+        <h2 id="burndown-title">Burndown</h2>
+        <button
+          mat-button
+          type="button"
+          data-action="toggle-table"
+          [attr.aria-pressed]="asTable()"
+          (click)="asTable.set(!asTable())"
+        >
+          <mat-icon>{{ asTable() ? 'show_chart' : 'table_rows' }}</mat-icon>
+          {{ asTable() ? 'Show the chart' : 'Show as a table' }}
+        </button>
+      </div>
+      <ul class="legend">
+        <li><span class="key actual"></span> Remaining points</li>
+        <li><span class="key ideal"></span> Ideal</li>
+      </ul>
+
+      @if (asTable()) {
+        <table class="burndown-table">
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Remaining points</th>
+              <th scope="col">Ideal</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (day of d.burndown; track day.date) {
+              <tr>
+                <th scope="row">{{ day.date | date: 'EEE d MMM' }}</th>
+                <td>{{ day.remaining ?? '—' }}</td>
+                <td>{{ day.ideal }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <div class="chart">
+          <svg
+            #svg
+            [attr.viewBox]="'0 0 ' + frame.width + ' ' + frame.height"
+            role="img"
+            tabindex="0"
+            [attr.aria-label]="
+              'Burndown: ' +
+              d.progress.totalPoints +
+              ' points at the start, ' +
+              (geometry().lastActual
+                ? 'remaining points per day against the ideal line'
+                : 'no day yet') +
+              '. Use the left and right arrows to read each day.'
+            "
+            (mousemove)="hover($event, svg)"
+            (mouseleave)="hovered.set(null)"
+            (keydown)="step($event)"
+            (blur)="hovered.set(null)"
+          >
+            @for (tick of geometry().yTicks; track tick.value) {
+              <line
+                class="grid"
+                [attr.x1]="frame.left"
+                [attr.x2]="frame.width - frame.right"
+                [attr.y1]="tick.y"
+                [attr.y2]="tick.y"
+              />
+              <text
+                class="tick"
+                [attr.x]="frame.left - 8"
+                [attr.y]="tick.y"
+                dy="0.32em"
+                text-anchor="end"
+              >
+                {{ tick.value }}
+              </text>
+            }
+            @for (
+              point of geometry().days;
+              track point.day.date;
+              let i = $index;
+              let last = $last
+            ) {
+              @if (i === 0 || last || i % 2 === 0) {
+                <text
+                  class="tick"
+                  [attr.x]="point.x"
+                  [attr.y]="frame.height - frame.bottom + 18"
+                  text-anchor="middle"
+                >
+                  {{ point.day.date | date: 'd/M' }}
+                </text>
+              }
+            }
+            <path class="ideal" [attr.d]="geometry().ideal" />
+            <path class="actual" [attr.d]="geometry().actual" />
+            @if (geometry().lastActual; as end) {
+              <circle class="end" [attr.cx]="end.x" [attr.cy]="end.y" r="4" />
+              <text class="end-label" [attr.x]="end.x + 8" [attr.y]="end.y" dy="0.32em">
+                {{ end.value }} pts
+              </text>
+            }
+            @if (hoveredDay(); as point) {
+              <line
+                class="crosshair"
+                [attr.x1]="point.x"
+                [attr.x2]="point.x"
+                [attr.y1]="frame.top"
+                [attr.y2]="frame.height - frame.bottom"
+              />
+              @if (point.actual; as a) {
+                <circle class="hover-dot" [attr.cx]="a.x" [attr.cy]="a.y" r="5" />
+              }
+            }
+          </svg>
+          @if (hoveredDay(); as point) {
+            <div
+              class="tooltip"
+              role="status"
+              [style.left.%]="(point.x / frame.width) * 100"
+              [class.flip]="point.x > frame.width * 0.6"
+            >
+              <strong>{{ point.day.date | date: 'EEE d MMM' }}</strong>
+              <span
+                ><span class="key actual"></span> Remaining {{ point.day.remaining ?? '—' }}</span
+              >
+              <span><span class="key ideal"></span> Ideal {{ point.day.ideal }}</span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="panel" data-panel="states" aria-labelledby="states-title">
+      <h2 id="states-title">Items by state</h2>
+      <ul class="bars">
+        @for (row of stateRows; track row.state) {
+          <li [attr.data-state]="row.state">
+            <span class="bar-label">{{ row.title }}</span>
+            <span class="bar-track">
+              <span
+                class="bar"
+                [style.width.%]="barWidth(d.byState[row.state])"
+                [attr.title]="row.title + ': ' + d.byState[row.state]"
+              ></span>
+            </span>
+            <span class="bar-value">{{ d.byState[row.state] }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  } @else {
+    <app-empty-state
+      title="No sprint yet"
+      message="The dashboard follows the active sprint, or the last closed one. The team lead starts a sprint from the planning."
+    >
+      <a mat-flat-button [routerLink]="['/projects', id(), 'planning']">
+        <mat-icon>event_note</mat-icon> Open the planning
+      </a>
+    </app-empty-state>
+  }
+}
