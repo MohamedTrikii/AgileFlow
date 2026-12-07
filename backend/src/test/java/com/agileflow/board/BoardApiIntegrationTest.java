@@ -453,4 +453,27 @@ class BoardApiIntegrationTest {
         assertThat(unknown.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("from");
         assertThat(stateOf(story)).isEqualTo("TO_DO");
     }
+
+    @Test
+    void onlyTheProductOwnerOrAnAdministratorAccepts() {
+        storyInReview("DONE");
+
+        for (AppUser other : List.of(lead, dev, dev2, outsider)) {
+            assertThat(accept(story, other).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(stateOf(story)).isEqualTo("IN_REVIEW");
+    }
+
+    @Test
+    void aStoryIsOnlyAcceptedThroughItsOwnProject() {
+        storyInReview("DONE");
+        Project other = projects.saveAndFlush(new Project(project.getTeam(), new ProjectDetails(
+                "Project WEB", "WEB", null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 6, 30))));
+
+        assertThat(call(HttpMethod.POST, "/api/projects/" + other.getId() + "/board/items/" + story.getId() + "/accept",
+                null, po).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.POST, boardPath() + "/items/999999/accept", null, po).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(stateOf(story)).isEqualTo("IN_REVIEW");
+    }
 }
