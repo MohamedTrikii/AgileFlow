@@ -21,7 +21,13 @@ import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { EmptyState, ErrorState } from '../../shared/states';
 import { initials, priorityLabel, WorkItem } from '../backlog/backlog.model';
 import { LoadBar } from './load-bar';
-import { isOpenForPlanning, SPRINT_STATE_LABELS, SprintPlan } from './planning.model';
+import {
+  isOpenForPlanning,
+  SPRINT_STATE_LABELS,
+  SprintPlan,
+  startBlocker,
+  storiesLabel,
+} from './planning.model';
 import { PlanningService } from './planning.service';
 
 /**
@@ -71,6 +77,12 @@ export class SprintPage implements OnInit {
     return !!plan && plan.canManage && isOpenForPlanning(plan.sprint);
   });
 
+  /** Why the sprint cannot start yet, shown before the team lead tries (US-17). */
+  protected readonly blocker = computed(() => {
+    const plan = this.plan();
+    return plan ? startBlocker(plan) : null;
+  });
+
   protected readonly priorityLabel = priorityLabel;
   protected readonly initials = initials;
 
@@ -105,7 +117,7 @@ export class SprintPage implements OnInit {
     const data: ConfirmDialogData = {
       title: `Start ${plan.sprint.name}?`,
       message:
-        `${plan.stories.length} stories, ${plan.sprint.load} of ${plan.sprint.capacity} points. ` +
+        `${storiesLabel(plan.stories.length)}, ${plan.sprint.load} of ${plan.sprint.capacity} points. ` +
         'Once started, what the sprint holds no longer changes.',
       confirmLabel: 'Start sprint',
     };
