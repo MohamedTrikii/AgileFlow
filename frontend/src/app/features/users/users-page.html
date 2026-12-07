@@ -34,7 +34,7 @@
         @if (form.controls.fullName.hasError('required')) {
           <mat-error>Full name is required</mat-error>
         } @else if (form.controls.fullName.hasError('maxlength')) {
-          <mat-error>Full name must be at most 120 characters</mat-error>
+          <mat-error>Full name must be at most {{ limits.fullNameMax }} characters</mat-error>
         } @else if (form.controls.fullName.getError('server'); as msg) {
           <mat-error>{{ msg }}</mat-error>
         }
@@ -72,7 +72,7 @@
         @if (form.controls.password.hasError('required')) {
           <mat-error>Password is required</mat-error>
         } @else if (form.controls.password.hasError('minlength')) {
-          <mat-error>Password must be at least 8 characters</mat-error>
+          <mat-error>Password must be at least {{ limits.passwordMin }} characters</mat-error>
         } @else if (form.controls.password.getError('server'); as msg) {
           <mat-error>{{ msg }}</mat-error>
         }
@@ -97,17 +97,11 @@
     <p>Loading users…</p>
   </div>
 } @else if (loadError(); as message) {
-  <div class="panel state-box" role="alert">
-    <mat-icon class="state-icon danger">error_outline</mat-icon>
-    <p>{{ message }}</p>
-    <button mat-stroked-button type="button" (click)="loadUsers()">Retry</button>
-  </div>
+  <app-error-state title="Could not load the users" [message]="message" (retry)="loadUsers()" />
 } @else if (users().length === 0) {
-  <div class="panel state-box">
-    <mat-icon class="state-icon">group_off</mat-icon>
-    <p>No user accounts found.</p>
+  <app-empty-state title="No user accounts yet">
     <button mat-flat-button type="button" (click)="openCreateForm()">Create first user</button>
-  </div>
+  </app-empty-state>
 } @else {
   <section class="panel overflow-x-auto p-0">
     <table class="data-table">

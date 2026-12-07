@@ -7,14 +7,21 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { applyFieldErrors, errorMessage } from '../../core/api/api-error';
+import { EMAIL_MAX, FULL_NAME_MAX, PASSWORD_MAX, PASSWORD_MIN } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
+import { EmptyState, ErrorState } from '../../shared/states';
 import { SYSTEM_ROLES, SystemRole, UserItem } from './users.model';
 import { UsersService } from './users.service';
+
+/** A new password: optional when editing, so 'required' is added only on creation. */
+const PASSWORD_LENGTH = [Validators.minLength(PASSWORD_MIN), Validators.maxLength(PASSWORD_MAX)];
 
 /** Administrator screen to create, edit, and activate/deactivate users (US-02). */
 @Component({
   selector: 'app-users-page',
   imports: [
+    EmptyState,
+    ErrorState,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -43,14 +50,16 @@ export class UsersPage implements OnInit {
   protected readonly formOpen = signal(false);
   protected readonly editingUserId = signal<number | null>(null);
 
+  protected readonly limits = { fullNameMax: FULL_NAME_MAX, passwordMin: PASSWORD_MIN };
+
   protected readonly form = new FormGroup({
     fullName: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(120)],
+      validators: [Validators.required, Validators.maxLength(FULL_NAME_MAX)],
     }),
     email: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.email, Validators.maxLength(254)],
+      validators: [Validators.required, Validators.email, Validators.maxLength(EMAIL_MAX)],
     }),
     role: new FormControl<SystemRole>('OPERATOR', {
       nonNullable: true,
@@ -58,7 +67,7 @@ export class UsersPage implements OnInit {
     }),
     password: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.minLength(8), Validators.maxLength(128)],
+      validators: [Validators.required, ...PASSWORD_LENGTH],
     }),
   });
 
@@ -85,11 +94,7 @@ export class UsersPage implements OnInit {
     this.editingUserId.set(null);
     this.actionError.set(null);
     this.form.reset({ fullName: '', email: '', role: 'OPERATOR', password: '' });
-    this.form.controls.password.setValidators([
-      Validators.required,
-      Validators.minLength(8),
-      Validators.maxLength(128),
-    ]);
+    this.form.controls.password.setValidators([Validators.required, ...PASSWORD_LENGTH]);
     this.form.controls.password.updateValueAndValidity();
     this.formOpen.set(true);
   }
@@ -103,7 +108,7 @@ export class UsersPage implements OnInit {
       role: user.role,
       password: '',
     });
-    this.form.controls.password.setValidators([Validators.minLength(8), Validators.maxLength(128)]);
+    this.form.controls.password.setValidators(PASSWORD_LENGTH);
     this.form.controls.password.updateValueAndValidity();
     this.formOpen.set(true);
   }

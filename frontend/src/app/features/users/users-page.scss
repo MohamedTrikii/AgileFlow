@@ -26,17 +26,6 @@
   color: var(--af-muted);
 }
 
-.state-icon {
-  font-size: 2rem;
-  width: 2rem;
-  height: 2rem;
-  color: var(--af-primary);
-
-  &.danger {
-    color: var(--af-danger);
-  }
-}
-
 .data-table {
   width: 100%;
   border-collapse: collapse;

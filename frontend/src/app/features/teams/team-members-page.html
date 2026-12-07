@@ -18,11 +18,7 @@
     <p>Loading team members…</p>
   </div>
 } @else if (loadError(); as message) {
-  <div class="panel state-box" role="alert">
-    <mat-icon class="state-icon danger">error_outline</mat-icon>
-    <p>{{ message }}</p>
-    <button mat-stroked-button type="button" (click)="loadTeam()">Retry</button>
-  </div>
+  <app-error-state title="Could not load the team" [message]="message" (retry)="loadTeam()" />
 } @else if (team(); as current) {
   <section class="page-header flex flex-wrap items-center justify-between gap-4">
     <div>
@@ -116,10 +112,10 @@
   }
 
   @if (current.members.length === 0) {
-    <div class="panel state-box">
-      <mat-icon class="state-icon">group_off</mat-icon>
-      <p>This team has no members yet.</p>
-    </div>
+    <app-empty-state
+      title="No members yet"
+      message="The project manager adds the product owner, the team lead and the developers."
+    />
   } @else {
     <section class="panel overflow-x-auto p-0">
       <table class="data-table">
