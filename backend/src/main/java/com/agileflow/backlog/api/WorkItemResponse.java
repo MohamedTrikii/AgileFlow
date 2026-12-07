@@ -24,7 +24,8 @@ public record WorkItemResponse(
         @Schema(description = "Stories and tasks only; null when nobody is assigned (US-19)") PersonResponse assignee,
         @Schema(description = "Stories and tasks only; takes over from the assignee (US-19)") PersonResponse backup,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        @Schema(description = "When the item reached Done (US-22); null before") Instant doneAt) {
 
     public static WorkItemResponse from(WorkItem item) {
         return new WorkItemResponse(
@@ -42,6 +43,7 @@ public record WorkItemResponse(
                 PersonResponse.from(item.getAssignee()),
                 PersonResponse.from(item.getBackup()),
                 item.getCreatedAt(),
-                item.getUpdatedAt());
+                item.getUpdatedAt(),
+                item.getDoneAt());
     }
 }

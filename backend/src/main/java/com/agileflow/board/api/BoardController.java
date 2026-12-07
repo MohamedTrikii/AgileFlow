@@ -54,6 +54,17 @@ public class BoardController {
         return service.move(projectId, itemId, BoardMove.FORWARD, request, AuthenticatedUser.from(jwt));
     }
 
+    /** The product owner accepts a story in review (US-22). */
+    @PostMapping("/items/{itemId}/accept")
+    @Operation(summary = "Accept a story", description = "In review to Done, once all its tasks are Done. Only the product owner or an administrator; a Done item never changes again.")
+    @ApiResponse(responseCode = "200", description = "The board after the accept")
+    @ApiResponse(responseCode = "403", description = "Not the product owner nor an administrator", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project or item", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Not a story in review of the active sprint, or a task still open", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public BoardResponse accept(@PathVariable Long projectId, @PathVariable Long itemId, @AuthenticationPrincipal Jwt jwt) {
+        return service.accept(projectId, itemId, AuthenticatedUser.from(jwt));
+    }
+
     /** Moves the caller's card one column back (US-21). */
     @PostMapping("/items/{itemId}/back")
     @Operation(summary = "Move a card back", description = "In review to In progress to To do. Only the item's assignee or backup; Done never moves.")

@@ -47,6 +47,15 @@ public class BoardService {
         return board(project, actor);
     }
 
+    /** The product owner accepts a story in review (US-22) and gets the board as it now is. */
+    @Transactional
+    public BoardResponse accept(Long projectId, Long itemId, AuthenticatedUser actor) {
+        Project project = projectService.requireVisibleProject(projectId, actor);
+        Long activeSprint = planning.activeSprint(project).map(SprintResponse::id).orElse(null);
+        backlog.acceptStory(project, itemId, activeSprint, actor);
+        return board(project, actor);
+    }
+
     private BoardResponse board(Project project, AuthenticatedUser actor) {
         Optional<SprintResponse> sprint = planning.activeSprint(project);
         return new BoardResponse(
@@ -54,7 +63,7 @@ public class BoardService {
                 project.getKey(),
                 project.getName(),
                 sprint.orElse(null),
-                sprint.map(active -> backlog.sprintItems(project.getId(), active.id(), actor.userId()))
+                sprint.map(active -> backlog.sprintItems(project, active.id(), actor))
                         .orElse(List.of()));
     }
 }

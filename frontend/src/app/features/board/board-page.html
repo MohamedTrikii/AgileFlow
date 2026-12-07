@@ -82,6 +82,11 @@
                 @if (card.storyTitle) {
                   <p class="story">{{ card.storyTitle }}</p>
                 }
+                @if (card.openTasks > 0) {
+                  <p class="open-tasks" data-hint="open-tasks">
+                    {{ openTasksLabel(card.openTasks) }}
+                  </p>
+                }
                 <div class="card-foot">
                   @if (card.item.assignee; as assignee) {
                     <span
@@ -128,6 +133,18 @@
                     </span>
                   }
                 </div>
+                @if (card.canAccept) {
+                  <button
+                    mat-flat-button
+                    type="button"
+                    class="accept"
+                    data-action="accept"
+                    [disabled]="busy()"
+                    (click)="accept(card)"
+                  >
+                    <mat-icon>verified</mat-icon> Accept
+                  </button>
+                }
               </li>
             } @empty {
               <li class="empty">Nothing here.</li>

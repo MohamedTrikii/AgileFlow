@@ -10,12 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { filter, finalize, Observable } from 'rxjs';
 import { errorMessage } from '../../core/api/api-error';
+import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { EmptyState, ErrorState } from '../../shared/states';
 import { initials, TYPE_LABELS, WorkItem, WorkItemState } from '../backlog/backlog.model';
 import { LoadBar } from '../planning/load-bar';
@@ -27,6 +29,7 @@ import {
   columnTitle,
   moveTarget,
   moveTo,
+  openTasksLabel,
 } from './board.model';
 import { BoardService } from './board.service';
 
@@ -56,6 +59,7 @@ import { BoardService } from './board.service';
 })
 export class BoardPage implements OnInit {
   private readonly service = inject(BoardService);
+  private readonly dialog = inject(MatDialog);
 
   /** Route parameter `/projects/:id/board`. */
   readonly id = input.required<string>();
@@ -66,18 +70,19 @@ export class BoardPage implements OnInit {
   /** A refresh that failed while the board was shown: the board stays, with this message above it. */
   protected readonly refreshError = signal<string | null>(null);
   protected readonly refreshing = signal(false);
-  /** A move is on its way to the server: no other move starts meanwhile. */
-  protected readonly moving = signal(false);
+  /** A move or an accept is on its way to the server: no other change starts meanwhile. */
+  protected readonly changing = signal(false);
   /**
-   * A refresh or a move is on its way: neither starts while the other runs, so an older board never replaces the
-   * one a move answered.
+   * A refresh or a change is on its way: neither starts while the other runs, so an older board never replaces the
+   * one a change answered.
    */
-  protected readonly busy = computed(() => this.moving() || this.refreshing());
+  protected readonly busy = computed(() => this.changing() || this.refreshing());
 
   protected readonly columns = computed(() => columns(this.board()?.cards ?? []));
   protected readonly initials = initials;
   protected readonly moveTarget = moveTarget;
   protected readonly columnTitle = columnTitle;
+  protected readonly openTasksLabel = openTasksLabel;
 
   /** A column accepts a card only when one move of its own takes it there. */
   protected readonly canEnter = (drag: CdkDrag<BoardCard>, drop: CdkDropList<WorkItemState>) =>
@@ -103,25 +108,52 @@ export class BoardPage implements OnInit {
    * reloaded so it shows the item where it really is (moved meanwhile by its backup, for instance).
    */
   protected move(card: BoardCard, move: BoardMove): void {
+    this.change(
+      this.service.move(Number(this.id()), card.item.id, move, card.item.state),
+      'The card was not moved',
+    );
+  }
+
+  /**
+   * The product owner accepts a story in review after a confirmation (US-22): Done never changes again. The server
+   * checks that all its tasks are Done.
+   */
+  protected accept(card: BoardCard): void {
+    const data: ConfirmDialogData = {
+      title: `Accept ${card.item.title}?`,
+      message: `The story becomes Done with its ${card.item.storyPoints} points. A Done story never changes again.`,
+      confirmLabel: 'Accept',
+    };
+    this.dialog
+      .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data, width: '420px' })
+      .afterClosed()
+      .pipe(filter((confirmed) => confirmed === true))
+      .subscribe(() =>
+        this.change(
+          this.service.accept(Number(this.id()), card.item.id),
+          `${card.item.title} was not accepted`,
+        ),
+      );
+  }
+
+  /** Sends a change and shows the board the server answers; a refusal says why and reloads the board. */
+  private change(request: Observable<Board>, failure: string): void {
     if (this.busy()) {
       return;
     }
-    this.moving.set(true);
+    this.changing.set(true);
     this.refreshError.set(null);
-    this.service
-      .move(Number(this.id()), card.item.id, move, card.item.state)
-      .pipe(finalize(() => this.moving.set(false)))
-      .subscribe({
-        next: (board) => this.board.set(board),
-        error: (err: unknown) => {
-          this.refreshError.set(`The card was not moved: ${errorMessage(err)}`);
-          this.refreshing.set(true);
-          this.service
-            .board(Number(this.id()))
-            .pipe(finalize(() => this.refreshing.set(false)))
-            .subscribe({ next: (board) => this.board.set(board), error: () => undefined });
-        },
-      });
+    request.pipe(finalize(() => this.changing.set(false))).subscribe({
+      next: (board) => this.board.set(board),
+      error: (err: unknown) => {
+        this.refreshError.set(`${failure}: ${errorMessage(err)}`);
+        this.refreshing.set(true);
+        this.service
+          .board(Number(this.id()))
+          .pipe(finalize(() => this.refreshing.set(false)))
+          .subscribe({ next: (board) => this.board.set(board), error: () => undefined });
+      },
+    });
   }
 
   ngOnInit(): void {

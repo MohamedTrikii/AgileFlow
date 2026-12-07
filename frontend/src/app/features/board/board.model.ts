@@ -8,6 +8,10 @@ export interface BoardCard {
   readonly storyTitle: string | null;
   /** Whether the current user may move the card: its assignee or backup (US-21). */
   readonly canMove: boolean;
+  /** A story's tasks not yet Done; 0 for a task (US-22). */
+  readonly openTasks: number;
+  /** Whether the current user may accept the story now: product owner, in review, no open task (US-22). */
+  readonly canAccept: boolean;
 }
 
 export interface Board {
@@ -71,4 +75,9 @@ export function moveTo(card: BoardCard, state: WorkItemState): BoardMove | null 
 /** The title of the column of `state`. */
 export function columnTitle(state: WorkItemState): string {
   return BOARD_STATES.find((column) => column.state === state)?.title ?? state;
+}
+
+/** "1 task open", "3 tasks open". */
+export function openTasksLabel(count: number): string {
+  return `${count} ${count === 1 ? 'task' : 'tasks'} open`;
 }

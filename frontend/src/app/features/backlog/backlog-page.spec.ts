@@ -425,5 +425,18 @@ describe('BacklogPage', () => {
         el.querySelector('[aria-label="Assigned to Karim Dev, backup Nour PO"]'),
       ).not.toBeNull();
     });
+
+    it('offers no edit, assignment nor new task on a Done story', () => {
+      const done: WorkItem = { ...story, state: 'DONE' };
+      service.backlog.mockReturnValue(
+        of({ ...backlog(true, [epic, feature, done]), canAssign: true, members }),
+      );
+      const { el } = render();
+
+      expect(el.querySelector('[aria-label="Assign Plan it"]')).toBeNull();
+      expect(el.querySelector('[aria-label="Edit user story Plan it"]')).toBeNull();
+      expect(el.querySelector('[aria-label="Add a task to Plan it"]')).toBeNull();
+      expect(el.querySelector('[aria-label="Edit feature Releases"]')).not.toBeNull();
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { WorkItem } from '../backlog/backlog.model';
@@ -55,23 +56,26 @@ function board(change: Partial<Board> = {}): Board {
       load: 8,
     },
     cards: [
-      { item: story, storyTitle: null, canMove: true },
-      { item: task, storyTitle: 'Plan a sprint', canMove: false },
-      { item: done, storyTitle: null, canMove: false },
+      { item: story, storyTitle: null, canMove: true, openTasks: 0, canAccept: false },
+      { item: task, storyTitle: 'Plan a sprint', canMove: false, openTasks: 0, canAccept: false },
+      { item: done, storyTitle: null, canMove: false, openTasks: 0, canAccept: false },
     ],
     ...change,
   };
 }
 
 describe('BoardPage', () => {
-  const service = { board: vi.fn(), move: vi.fn() };
+  const service = { board: vi.fn(), move: vi.fn(), accept: vi.fn() };
+  const dialog = { open: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
     await TestBed.configureTestingModule({
       imports: [BoardPage],
       providers: [provideRouter([]), { provide: BoardService, useValue: service }],
-    }).compileComponents();
+    })
+      .overrideProvider(MatDialog, { useValue: dialog })
+      .compileComponents();
   });
 
   function render() {
@@ -133,7 +137,15 @@ describe('BoardPage', () => {
     service.board.mockReturnValue(
       of(
         board({
-          cards: [{ item: { ...story, state: 'IN_PROGRESS' }, storyTitle: null, canMove: true }],
+          cards: [
+            {
+              item: { ...story, state: 'IN_PROGRESS' },
+              storyTitle: null,
+              canMove: true,
+              openTasks: 0,
+              canAccept: false,
+            },
+          ],
         }),
       ),
     );
@@ -197,7 +209,15 @@ describe('BoardPage', () => {
       service.move.mockReturnValue(
         of(
           board({
-            cards: [{ item: { ...story, state: 'IN_PROGRESS' }, storyTitle: null, canMove: true }],
+            cards: [
+              {
+                item: { ...story, state: 'IN_PROGRESS' },
+                storyTitle: null,
+                canMove: true,
+                openTasks: 0,
+                canAccept: false,
+              },
+            ],
           }),
         ),
       );
@@ -228,7 +248,15 @@ describe('BoardPage', () => {
       service.board.mockReturnValue(
         of(
           board({
-            cards: [{ item: { ...story, state: 'IN_PROGRESS' }, storyTitle: null, canMove: true }],
+            cards: [
+              {
+                item: { ...story, state: 'IN_PROGRESS' },
+                storyTitle: null,
+                canMove: true,
+                openTasks: 0,
+                canAccept: false,
+              },
+            ],
           }),
         ),
       );
@@ -264,6 +292,85 @@ describe('BoardPage', () => {
         container: list('IN_PROGRESS'),
       } as never);
       expect(service.move).toHaveBeenCalledWith(7, 30, 'forward', 'TO_DO');
+    });
+  });
+
+  describe('accepting a story (US-22)', () => {
+    const inReview: WorkItem = { ...story, state: 'IN_REVIEW' };
+
+    function reviewBoard(openTasks: number, canAccept: boolean): Board {
+      return board({
+        cards: [{ item: inReview, storyTitle: null, canMove: true, openTasks, canAccept }],
+      });
+    }
+
+    it('says how many tasks are open and offers no Accept meanwhile', () => {
+      service.board.mockReturnValue(of(reviewBoard(2, false)));
+      const { el } = render();
+
+      expect(el.querySelector('[data-hint="open-tasks"]')?.textContent?.trim()).toBe(
+        '2 tasks open',
+      );
+      expect(el.querySelector('[data-action="accept"]')).toBeNull();
+    });
+
+    it('accepts after the confirmation and shows the story in Done', () => {
+      service.board.mockReturnValue(of(reviewBoard(0, true)));
+      service.accept.mockReturnValue(
+        of(
+          board({
+            cards: [
+              {
+                item: { ...inReview, state: 'DONE' },
+                storyTitle: null,
+                canMove: false,
+                openTasks: 0,
+                canAccept: false,
+              },
+            ],
+          }),
+        ),
+      );
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      const { fixture, el } = render();
+
+      (el.querySelector('[data-action="accept"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(dialog.open.mock.calls[0][1].data.title).toBe('Accept Plan a sprint?');
+      expect(service.accept).toHaveBeenCalledWith(7, 30);
+      expect(column(el, 'DONE').querySelector('[data-card="30"]')).not.toBeNull();
+      expect(el.querySelector('[data-action="accept"]')).toBeNull();
+    });
+
+    it('does nothing when the confirmation is cancelled', () => {
+      service.board.mockReturnValue(of(reviewBoard(0, true)));
+      dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+      const { el } = render();
+
+      (el.querySelector('[data-action="accept"]') as HTMLButtonElement).click();
+
+      expect(service.accept).not.toHaveBeenCalled();
+    });
+
+    it('a refused accept says why and reloads the board', () => {
+      service.board.mockReturnValue(of(reviewBoard(0, true)));
+      service.accept.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({ status: 409, error: { message: '1 task is not Done yet' } }),
+        ),
+      );
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      const { fixture, el } = render();
+
+      (el.querySelector('[data-action="accept"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'Plan a sprint was not accepted',
+      );
+      expect(service.board).toHaveBeenCalledTimes(2);
     });
   });
 });

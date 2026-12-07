@@ -225,16 +225,28 @@ public class BacklogService {
 
     /**
      * The stories and tasks of a sprint as board cards (US-20), in backlog order so each task follows its story;
-     * each card says whether {@code userId} may move it.
+     * each card says whether the actor may move it (US-21), how many of a story's tasks are open and whether the
+     * actor may accept it (US-22). For the board: the caller has checked that the actor sees the project.
      */
     @Transactional(readOnly = true)
-    public List<SprintItemResponse> sprintItems(Long projectId, Long sprintId, Long userId) {
-        return BacklogRanking.inBacklogOrder(workItems.findByProjectIdOrderByRankAscIdAsc(projectId)).stream()
-                .filter(item -> item.isIn(sprintId))
-                .map(item -> new SprintItemResponse(
-                        WorkItemResponse.from(item),
-                        item.getType() == WorkItemType.TASK ? item.getParentTitle() : null,
-                        item.isWorkedOnBy(userId)))
+    public List<SprintItemResponse> sprintItems(Project project, Long sprintId, AuthenticatedUser actor) {
+        List<WorkItem> items = BacklogRanking.inBacklogOrder(workItems.findByProjectIdOrderByRankAscIdAsc(project.getId()))
+                .stream().filter(item -> item.isIn(sprintId)).toList();
+        Map<Long, Long> openTasks = items.stream()
+                .filter(item -> item.getType() == WorkItemType.TASK && !item.isDone())
+                .collect(Collectors.groupingBy(WorkItem::parentId, Collectors.counting()));
+        boolean productOwner = isProductOwnerOrAdmin(project, actor);
+        return items.stream()
+                .map(item -> {
+                    long open = item.getType() == WorkItemType.USER_STORY ? openTasks.getOrDefault(item.getId(), 0L) : 0L;
+                    return new SprintItemResponse(
+                            WorkItemResponse.from(item),
+                            item.getType() == WorkItemType.TASK ? item.getParentTitle() : null,
+                            item.isWorkedOnBy(actor.userId()),
+                            open,
+                            productOwner && item.getType() == WorkItemType.USER_STORY
+                                    && item.getState() == WorkItemState.IN_REVIEW && open == 0);
+                })
                 .toList();
     }
 
@@ -255,6 +267,23 @@ public class BacklogService {
         workItems.saveAndFlush(item);
         log.info("Board move: id={} {} {} -> {} projectId={} by userId={}",
                 itemId, move.label(), from, item.getState(), projectId, userId);
+    }
+
+    /**
+     * The product owner, or an administrator, accepts a story of the active sprint in review once its tasks are all
+     * Done (US-22). The story is read under a row lock; who may accept is checked before its state. For the board:
+     * the caller has checked that the actor sees the project.
+     */
+    @Transactional
+    public void acceptStory(Project project, Long itemId, Long activeSprint, AuthenticatedUser actor) {
+        WorkItem story = workItems.lockByIdAndProjectId(itemId, project.getId())
+                .orElseThrow(() -> new NotFoundException("Work item " + itemId + " not found in this project"));
+        if (!isProductOwnerOrAdmin(project, actor)) {
+            throw new ForbiddenException("Only an administrator or the product owner of this project's team accepts a story");
+        }
+        story.accept(workItems.countByParentIdAndStateNot(itemId, WorkItemState.DONE), activeSprint);
+        workItems.saveAndFlush(story);
+        log.info("Story accepted: id={} projectId={} by userId={}", itemId, project.getId(), actor.userId());
     }
 
     /** The story points planned in each sprint of the project; a sprint without items is absent. */
