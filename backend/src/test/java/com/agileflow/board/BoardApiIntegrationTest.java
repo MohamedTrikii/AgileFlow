@@ -6,6 +6,7 @@ import com.agileflow.TestcontainersConfiguration;
 import com.agileflow.backlog.domain.Priority;
 import com.agileflow.backlog.domain.WorkItem;
 import com.agileflow.backlog.domain.WorkItemContent;
+import com.agileflow.backlog.domain.WorkItemState;
 import com.agileflow.backlog.domain.WorkItemType;
 import com.agileflow.backlog.infrastructure.WorkItemRepository;
 import com.agileflow.identity.domain.AppUser;
@@ -303,6 +304,93 @@ class BoardApiIntegrationTest {
         jdbc.update("update sprint set state = 'CLOSED' where id = ?", sprint1.getId());
         assertConflictOnState(move("forward", story, "TO_DO", dev));
         assertThat(stateOf(story)).isEqualTo("TO_DO");
+    }
+
+    // --- US-22: accepting a story ---
+
+    ResponseEntity<JsonNode> accept(WorkItem item, AppUser actor) {
+        return call(HttpMethod.POST, boardPath() + "/items/" + item.getId() + "/accept", null, actor);
+    }
+
+    void storyInReview(String taskState) {
+        jdbc.update("update work_item set state = 'IN_REVIEW' where id = ?", story.getId());
+        jdbc.update("update work_item set state = ? where id = ?", taskState, task.getId());
+    }
+
+    @Test
+    void theProductOwnerAcceptsAStoryWhoseTasksAreDone() {
+        storyInReview("DONE");
+        JsonNode before = card(board(po), story);
+        assertThat(before.get("openTasks").asLong()).isZero();
+        assertThat(before.get("canAccept").asBoolean()).isTrue();
+        assertThat(card(board(dev), story).get("canAccept").asBoolean()).isFalse();
+
+        ResponseEntity<JsonNode> accepted = accept(story, po);
+
+        assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode after = card(accepted.getBody(), story);
+        assertThat(after.get("item").get("state").asText()).isEqualTo("DONE");
+        assertThat(after.get("item").get("doneAt").isNull()).isFalse();
+        assertThat(after.get("canAccept").asBoolean()).isFalse();
+        assertThat(workItems.findById(story.getId()).orElseThrow().getDoneAt()).isNotNull();
+    }
+
+    @Test
+    void anAdministratorAcceptsToo() {
+        storyInReview("DONE");
+
+        assertThat(accept(story, admin).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(stateOf(story)).isEqualTo("DONE");
+    }
+
+    @Test
+    void anOpenTaskKeepsTheStoryInReview() {
+        storyInReview("IN_PROGRESS");
+        JsonNode card = card(board(po), story);
+        assertThat(card.get("openTasks").asLong()).isEqualTo(1);
+        assertThat(card.get("canAccept").asBoolean()).isFalse();
+
+        ResponseEntity<JsonNode> refused = accept(story, po);
+
+        assertConflictOnState(refused);
+        assertThat(refused.getBody().get("message").asText()).isEqualTo("1 task is not Done yet");
+        assertThat(stateOf(story)).isEqualTo("IN_REVIEW");
+    }
+
+    @Test
+    void onlyAStoryInReviewOfTheActiveSprintIsAccepted() {
+        assertConflictOnState(accept(story, po));
+        jdbc.update("update work_item set state = 'IN_REVIEW' where id = ?", task.getId());
+        assertConflictOnState(accept(task, po));
+        assertConflictOnState(accept(doneStory, po));
+        assertConflictOnState(accept(nextSprintStory, po));
+        assertThat(stateOf(story)).isEqualTo("TO_DO");
+    }
+
+    @Test
+    void aDoneStoryIsNeverEditedAssignedNorGivenATask() {
+        String itemPath = "/api/projects/" + project.getId() + "/work-items";
+        Map<String, Object> edit = Map.of("title", "Log in again", "priority", "MUST", "storyPoints", 3,
+                "acceptanceCriteria", "Criteria");
+        Map<String, Object> newTask = Map.of("type", "TASK", "parentId", doneStory.getId(), "title", "Late task",
+                "priority", "MUST", "remainingHours", 1);
+
+        assertConflictOnState(call(HttpMethod.PUT, itemPath + "/" + doneStory.getId(), edit, po));
+        assertConflictOnState(call(HttpMethod.PUT, itemPath + "/" + doneStory.getId() + "/assignment",
+                Map.of("assigneeId", dev.getId()), lead));
+        assertConflictOnState(call(HttpMethod.POST, itemPath, newTask, dev));
+        WorkItem unchanged = workItems.findById(doneStory.getId()).orElseThrow();
+        assertThat(unchanged.getTitle()).isEqualTo("Log in");
+        assertThat(workItems.countByParentIdAndStateNot(doneStory.getId(), WorkItemState.DONE)).isZero();
+    }
+
+    @Test
+    void aTaskFinishedOnTheBoardGetsItsDoneDate() {
+        move("forward", task, "IN_PROGRESS", dev2);
+        move("forward", task, "IN_REVIEW", dev2);
+
+        assertThat(stateOf(task)).isEqualTo("DONE");
+        assertThat(workItems.findById(task.getId()).orElseThrow().getDoneAt()).isNotNull();
     }
 
     // --- Step 6: security ---
