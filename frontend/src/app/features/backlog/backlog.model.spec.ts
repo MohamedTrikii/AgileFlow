@@ -3,6 +3,8 @@ import {
   buildTree,
   canEditType,
   filterTree,
+  initials,
+  isAssignable,
   isFiltering,
   isHalfHourStep,
   mergeGroup,
@@ -150,5 +152,20 @@ describe('filterTree (US-11)', () => {
   it('says whether a filter is on', () => {
     expect(isFiltering(NO_FILTER)).toBe(false);
     expect(isFiltering({ ...NO_FILTER, state: 'NEW' })).toBe(true);
+  });
+});
+
+describe('assignment helpers (US-19)', () => {
+  it('assigns stories and tasks only', () => {
+    expect(isAssignable(item(1, 'USER_STORY', 2))).toBe(true);
+    expect(isAssignable(item(1, 'TASK', 2))).toBe(true);
+    expect(isAssignable(item(1, 'EPIC', null))).toBe(false);
+    expect(isAssignable(item(1, 'FEATURE', 2))).toBe(false);
+  });
+
+  it('turns a name into at most two initials', () => {
+    expect(initials({ id: 1, fullName: 'Karim Dev' })).toBe('KD');
+    expect(initials({ id: 1, fullName: '  nour   ben salah ' })).toBe('NB');
+    expect(initials({ id: 1, fullName: 'Ali' })).toBe('A');
   });
 });
