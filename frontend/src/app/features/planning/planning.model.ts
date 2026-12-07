@@ -122,3 +122,20 @@ export function loadGauge(load: number, capacity: number): LoadGauge {
 export function isOpenForPlanning(sprint: Sprint): boolean {
   return sprint.state === 'PLANNED';
 }
+
+/**
+ * Why the team lead cannot start this sprint yet, as the server will answer (US-17), or null. Another active
+ * sprint is only known to the server.
+ */
+export function startBlocker(plan: SprintPlan): string | null {
+  if (plan.stories.length === 0) {
+    return 'Plan at least one story before starting the sprint.';
+  }
+  const over = plan.sprint.load - plan.sprint.capacity;
+  return over > 0 ? `Take ${over} points out: the load is over the capacity.` : null;
+}
+
+/** "1 story", "3 stories". */
+export function storiesLabel(count: number): string {
+  return count === 1 ? '1 story' : `${count} stories`;
+}

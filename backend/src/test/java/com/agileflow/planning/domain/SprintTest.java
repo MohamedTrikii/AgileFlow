@@ -9,6 +9,7 @@ import com.agileflow.project.domain.Project;
 import com.agileflow.project.domain.ProjectDetails;
 import com.agileflow.team.domain.Team;
 import java.time.LocalDate;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -114,5 +115,74 @@ class SprintTest {
                     .isInstanceOfSatisfying(ConflictException.class,
                             ex -> assertThat(ex.getFieldErrors().get(0).field()).isEqualTo("state"));
         }
+    }
+
+    // --- US-17: start ---
+
+    @Test
+    void aPlannedSprintWithinItsCapacityStarts() {
+        Sprint sprint = sprint(JAN_4, JAN_15);
+
+        sprint.start(21, 4, Optional.empty());
+
+        assertThat(sprint.getState()).isEqualTo(SprintState.ACTIVE);
+        assertThat(sprint.isActive()).isTrue();
+    }
+
+    @Test
+    void aLoadEqualToTheCapacityStarts() {
+        Sprint sprint = sprint(JAN_4, JAN_15);
+
+        sprint.start(30, 6, Optional.empty());
+
+        assertThat(sprint.isActive()).isTrue();
+    }
+
+    @Test
+    void aLoadOverTheCapacityIsRefusedWithTheGap() {
+        Sprint sprint = sprint(JAN_4, JAN_15);
+
+        assertThatThrownBy(() -> sprint.start(36, 6, Optional.empty()))
+                .isInstanceOfSatisfying(ConflictException.class, ex -> {
+                    assertThat(ex.getFieldErrors().get(0).field()).isEqualTo("load");
+                    assertThat(ex.getMessage()).contains("36 points", "capacity of 30", "take 6 points out");
+                });
+        assertThat(sprint.getState()).isEqualTo(SprintState.PLANNED);
+    }
+
+    @Test
+    void anEmptySprintDoesNotStart() {
+        assertStartRefusedOn("load", sprint(JAN_4, JAN_15), 0, 0, Optional.empty());
+    }
+
+    @Test
+    void anotherActiveSprintIsNamedAndComesFirst() {
+        Sprint active = sprint("Sprint 0", null, JAN_4, JAN_15, 30);
+        active.start(10, 1, Optional.empty());
+        Sprint next = sprint("Sprint 1", null, JAN_4, JAN_15, 30);
+
+        assertThatThrownBy(() -> next.start(99, 0, Optional.of(active)))
+                .isInstanceOfSatisfying(ConflictException.class, ex -> {
+                    assertThat(ex.getFieldErrors().get(0).field()).isEqualTo("state");
+                    assertThat(ex.getMessage()).contains("Sprint 0");
+                });
+    }
+
+    @Test
+    void onlyAPlannedSprintStarts() {
+        Sprint sprint = sprint(JAN_4, JAN_15);
+        sprint.start(10, 1, Optional.empty());
+
+        assertStartRefusedOn("state", sprint, 10, 1, Optional.of(sprint));
+        ReflectionTestUtils.setField(sprint, "state", SprintState.CLOSED);
+        assertStartRefusedOn("state", sprint, 10, 1, Optional.empty());
+    }
+
+    private static void assertStartRefusedOn(
+            String field, Sprint sprint, int load, int stories, Optional<Sprint> active) {
+        SprintState before = sprint.getState();
+        assertThatThrownBy(() -> sprint.start(load, stories, active)).isInstanceOfSatisfying(
+                ConflictException.class, ex -> assertThat(ex.getFieldErrors().get(0).field()).isEqualTo(field));
+        assertThat(sprint.getState()).isEqualTo(before);
     }
 }

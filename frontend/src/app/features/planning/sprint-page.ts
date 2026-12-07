@@ -10,16 +10,24 @@ import {
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { finalize, Observable } from 'rxjs';
+import { filter, finalize, Observable } from 'rxjs';
 import { errorMessage } from '../../core/api/api-error';
+import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog';
 import { EmptyState, ErrorState } from '../../shared/states';
 import { initials, priorityLabel, WorkItem } from '../backlog/backlog.model';
 import { LoadBar } from './load-bar';
-import { isOpenForPlanning, SPRINT_STATE_LABELS, SprintPlan } from './planning.model';
+import {
+  isOpenForPlanning,
+  SPRINT_STATE_LABELS,
+  SprintPlan,
+  startBlocker,
+  storiesLabel,
+} from './planning.model';
 import { PlanningService } from './planning.service';
 
 /**
@@ -49,6 +57,7 @@ import { PlanningService } from './planning.service';
 })
 export class SprintPage implements OnInit {
   private readonly service = inject(PlanningService);
+  private readonly dialog = inject(MatDialog);
 
   /** Route parameters `/projects/:id/sprints/:sprintId`. */
   readonly id = input.required<string>();
@@ -66,6 +75,12 @@ export class SprintPage implements OnInit {
   protected readonly canPlan = computed(() => {
     const plan = this.plan();
     return !!plan && plan.canManage && isOpenForPlanning(plan.sprint);
+  });
+
+  /** Why the sprint cannot start yet, shown before the team lead tries (US-17). */
+  protected readonly blocker = computed(() => {
+    const plan = this.plan();
+    return plan ? startBlocker(plan) : null;
   });
 
   protected readonly priorityLabel = priorityLabel;
@@ -92,6 +107,30 @@ export class SprintPage implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  /**
+   * Starts the sprint after a confirmation (US-17). The server checks the capacity and that no other sprint is
+   * active; a refusal shows its reason in the banner.
+   */
+  protected start(plan: SprintPlan): void {
+    const data: ConfirmDialogData = {
+      title: `Start ${plan.sprint.name}?`,
+      message:
+        `${storiesLabel(plan.stories.length)}, ${plan.sprint.load} of ${plan.sprint.capacity} points. ` +
+        'Once started, what the sprint holds no longer changes.',
+      confirmLabel: 'Start sprint',
+    };
+    this.dialog
+      .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data, width: '420px' })
+      .afterClosed()
+      .pipe(filter((confirmed) => confirmed === true))
+      .subscribe(() =>
+        this.change(
+          this.service.startSprint(this.projectId(), Number(this.sprintId())),
+          `${plan.sprint.name} was not started`,
+        ),
+      );
   }
 
   protected add(story: WorkItem): void {

@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * A sprint of a release (US-15). Owns the rules that need only itself and its release: a trimmed name of 3 to 80
@@ -112,6 +113,38 @@ public class Sprint implements Scheduled {
             throw new ConflictException("state", "Sprint \"" + name + "\" is " + state
                     + "; items are planned only in a sprint that has not started");
         }
+    }
+
+    /**
+     * Planned → Active (US-17), when no other sprint of the project is active, the sprint holds at least one story
+     * and its load fits its capacity (equal is fine). The checks run in that order.
+     *
+     * @param load the story points planned in this sprint
+     * @param storyCount how many stories are planned in it
+     * @param activeSprint the project's active sprint, if any
+     * @throws ConflictException on {@code state} or {@code load}, naming the reason
+     */
+    public void start(int load, int storyCount, Optional<Sprint> activeSprint) {
+        if (state != SprintState.PLANNED) {
+            throw new ConflictException("state", "Sprint \"" + name + "\" is " + state + "; only a planned sprint starts");
+        }
+        activeSprint.filter(active -> active != this).ifPresent(active -> {
+            throw new ConflictException("state", "Sprint \"" + active.getName()
+                    + "\" is still active: close it before starting another one");
+        });
+        if (storyCount == 0) {
+            throw new ConflictException("load", "Plan at least one story before starting the sprint");
+        }
+        if (load > capacity) {
+            throw new ConflictException("load", load + " points planned for a capacity of " + capacity
+                    + ": take " + (load - capacity) + " points out");
+        }
+        state = SprintState.ACTIVE;
+    }
+
+    /** Whether the sprint is the project's active one (US-17). */
+    public boolean isActive() {
+        return state == SprintState.ACTIVE;
     }
 
     private static String goal(String rawGoal) {

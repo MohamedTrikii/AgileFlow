@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { WorkItem } from '../backlog/backlog.model';
@@ -56,14 +57,17 @@ function plan(change: Partial<SprintPlan> = {}): SprintPlan {
 }
 
 describe('SprintPage', () => {
-  const service = { sprint: vi.fn(), planItem: vi.fn(), unplanItem: vi.fn() };
+  const service = { sprint: vi.fn(), planItem: vi.fn(), unplanItem: vi.fn(), startSprint: vi.fn() };
+  const dialog = { open: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
     await TestBed.configureTestingModule({
       imports: [SprintPage],
       providers: [provideRouter([]), { provide: PlanningService, useValue: service }],
-    }).compileComponents();
+    })
+      .overrideProvider(MatDialog, { useValue: dialog })
+      .compileComponents();
   });
 
   function render() {
@@ -188,5 +192,79 @@ describe('SprintPage', () => {
     const { el } = render();
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('not found in this project');
+  });
+
+  describe('start (US-17)', () => {
+    const ready = plan({ stories: [{ ...story, state: 'TO_DO' }], candidates: [other] });
+    const withLoad = { ...ready, sprint: { ...ready.sprint, load: 5 } };
+
+    it('starts the sprint after a confirmation and shows it active', () => {
+      service.sprint.mockReturnValue(of(withLoad));
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      service.startSprint.mockReturnValue(
+        of({ ...withLoad, sprint: { ...withLoad.sprint, state: 'ACTIVE' } }),
+      );
+      const { fixture, el } = render();
+
+      (el.querySelector('[data-action="start-sprint"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(dialog.open.mock.calls[0][1].data.message).toContain('1 story, 5 of 30 points');
+      expect(service.startSprint).toHaveBeenCalledWith(7, 1);
+      expect(el.textContent).toContain('Active');
+      expect(el.querySelector('[data-action="start-sprint"]')).toBeNull();
+    });
+
+    it('does nothing when the confirmation is cancelled', () => {
+      service.sprint.mockReturnValue(of(withLoad));
+      dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+      const { fixture, el } = render();
+
+      (el.querySelector('[data-action="start-sprint"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(service.startSprint).not.toHaveBeenCalled();
+    });
+
+    it('explains why an empty sprint or one over its capacity cannot start', () => {
+      service.sprint.mockReturnValue(of(plan()));
+      const empty = render();
+      expect(
+        (empty.el.querySelector('[data-action="start-sprint"]') as HTMLButtonElement).disabled,
+      ).toBe(true);
+      expect(empty.el.querySelector('[data-hint="start"]')?.textContent).toContain(
+        'Plan at least one story',
+      );
+
+      service.sprint.mockReturnValue(of({ ...ready, sprint: { ...ready.sprint, load: 36 } }));
+      const over = render();
+      expect(over.el.querySelector('[data-hint="start"]')?.textContent).toContain(
+        'Take 6 points out',
+      );
+    });
+
+    it('shows the refusal when another sprint is active', () => {
+      service.sprint.mockReturnValue(of(withLoad));
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      service.startSprint.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                status: 409,
+                message: 'Sprint "Sprint 0" is still active: close it before starting another one',
+                fieldErrors: [],
+              },
+            }),
+        ),
+      );
+      const { fixture, el } = render();
+
+      (el.querySelector('[data-action="start-sprint"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.banner[role="alert"]')?.textContent).toContain('Sprint 0');
+    });
   });
 });

@@ -13,6 +13,7 @@ import com.agileflow.planning.api.SprintResponse;
 import com.agileflow.planning.domain.Release;
 import com.agileflow.planning.domain.Schedule;
 import com.agileflow.planning.domain.Sprint;
+import com.agileflow.planning.domain.SprintState;
 import com.agileflow.planning.infrastructure.PlanningRepository;
 import com.agileflow.planning.infrastructure.ReleaseRepository;
 import com.agileflow.planning.infrastructure.SprintRepository;
@@ -139,6 +140,23 @@ public class PlanningService {
         log.info("Story unplanned: workItemId={} sprintId={} projectId={} by userId={}",
                 workItemId, sprintId, projectId, actor.userId());
         return sprintPlan(sprint.getPlanning().getProject(), sprint, actor);
+    }
+
+    /**
+     * Starts a planned sprint (US-17) when no other sprint of the project is active, it holds a story and its load
+     * fits its capacity. Who may do it is checked first; the planning stays locked so two starts run one at a time.
+     */
+    @Transactional
+    public SprintPlanResponse startSprint(Long projectId, Long sprintId, AuthenticatedUser actor) {
+        Planning planning = lockPlanningFor(projectId, actor);
+        Sprint sprint = findSprint(planning, sprintId);
+        BacklogService.SprintStories stories = backlog.sprintStories(projectId, sprintId);
+        sprint.start(stories.load(), stories.planned().size(),
+                sprints.findFirstByPlanningIdAndState(planning.getId(), SprintState.ACTIVE));
+        sprints.saveAndFlush(sprint);
+        log.info("Sprint started: id={} projectId={} load={} capacity={} by userId={}",
+                sprintId, projectId, stories.load(), sprint.getCapacity(), actor.userId());
+        return sprintPlan(planning.getProject(), sprint, actor);
     }
 
     private SprintPlanResponse sprintPlan(Project project, Sprint sprint, AuthenticatedUser actor) {

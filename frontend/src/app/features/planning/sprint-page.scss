@@ -158,3 +158,10 @@
   border: 1px dashed var(--af-border);
   border-radius: 10px;
 }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
