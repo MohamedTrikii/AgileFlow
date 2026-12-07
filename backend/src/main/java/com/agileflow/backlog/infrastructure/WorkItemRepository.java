@@ -18,6 +18,9 @@ public interface WorkItemRepository extends JpaRepository<WorkItem, Long> {
 
     Optional<WorkItem> findByIdAndProjectId(Long id, Long projectId);
 
+    /** Every item planned in a sprint: its stories and their tasks (US-18). */
+    List<WorkItem> findBySprintId(Long sprintId);
+
     /** The children of an item, in rank order. */
     List<WorkItem> findByParentIdOrderByRankAscIdAsc(Long parentId);
 

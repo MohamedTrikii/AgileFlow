@@ -22,6 +22,17 @@
     </div>
     <div class="header-actions">
       <app-load-bar [load]="p.sprint.load" [capacity]="p.sprint.capacity" />
+      @if (canClose()) {
+        <button
+          mat-stroked-button
+          type="button"
+          data-action="close-sprint"
+          [disabled]="busy()"
+          (click)="close(p)"
+        >
+          <mat-icon>flag</mat-icon> Close sprint
+        </button>
+      }
       @if (canPlan()) {
         <button
           mat-flat-button
@@ -37,6 +48,12 @@
     </div>
   </section>
 
+  @if (outcome(); as done) {
+    <div class="banner success" role="status" data-banner="outcome">
+      <mat-icon>check_circle</mat-icon>
+      <span>Sprint closed: {{ outcomeLabel(done) }}</span>
+    </div>
+  }
   @if (actionError(); as message) {
     <div class="banner error" role="alert">
       <mat-icon>error</mat-icon>
@@ -47,7 +64,13 @@
     <p class="hint" data-hint="start">{{ reason }}</p>
   }
   @if (p.canManage && !canPlan()) {
-    <p class="hint">This sprint has started: what it holds no longer changes.</p>
+    <p class="hint">
+      @if (p.sprint.state === 'CLOSED') {
+        This sprint is closed: it shows the stories it delivered.
+      } @else {
+        This sprint has started: what it holds no longer changes.
+      }
+    </p>
   }
 
   <div class="columns" cdkDropListGroup>

@@ -185,4 +185,28 @@ class SprintTest {
                 ConflictException.class, ex -> assertThat(ex.getFieldErrors().get(0).field()).isEqualTo(field));
         assertThat(sprint.getState()).isEqualTo(before);
     }
+
+    // --- US-18: close ---
+
+    @Test
+    void theActiveSprintClosesForGood() {
+        Sprint sprint = sprint(JAN_4, JAN_15);
+        sprint.start(10, 1, Optional.empty());
+
+        sprint.close();
+
+        assertThat(sprint.getState()).isEqualTo(SprintState.CLOSED);
+        assertThat(sprint.isActive()).isFalse();
+        assertThatThrownBy(sprint::close).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(sprint::requireOpenForPlanning).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void aPlannedSprintDoesNotClose() {
+        Sprint sprint = sprint(JAN_4, JAN_15);
+
+        assertThatThrownBy(sprint::close).isInstanceOfSatisfying(ConflictException.class,
+                ex -> assertThat(ex.getFieldErrors().get(0).field()).isEqualTo("state"));
+        assertThat(sprint.getState()).isEqualTo(SprintState.PLANNED);
+    }
 }

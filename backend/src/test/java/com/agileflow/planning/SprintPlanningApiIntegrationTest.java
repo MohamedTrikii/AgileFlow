@@ -391,6 +391,100 @@ class SprintPlanningApiIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    // --- US-18: close ---
+
+    private ResponseEntity<JsonNode> close(Sprint s, AppUser actor) {
+        return call(HttpMethod.POST, sprintPath(project, s) + "/close", null, actor);
+    }
+
+    private void setState(WorkItem item, String state) {
+        jdbc.update("update work_item set state = ? where id = ?", state, item.getId());
+    }
+
+    /** Sprint 1 active with a Done 5-point story, and a 3-point story In progress with a Done and a started task. */
+    private WorkItem activeSprintHalfDone() {
+        WorkItem three = workItems.saveAndFlush(readyStory("Close a sprint", 3));
+        plan(sprint1, ready5, lead);
+        plan(sprint1, three, lead);
+        start(sprint1, lead);
+        setState(task1, "DONE");
+        setState(task2, "DONE");
+        setState(ready5, "DONE");
+        WorkItem planned = reload(three);
+        WorkItem doneTask = workItems.save(task(planned, "Done task"));
+        WorkItem startedTask = workItems.saveAndFlush(task(planned, "Started task"));
+        setState(three, "IN_PROGRESS");
+        setState(doneTask, "DONE");
+        setState(startedTask, "IN_PROGRESS");
+        return three;
+    }
+
+    @Test
+    void closingKeepsWhatIsDoneAndSendsTheRestBackWithASummary() {
+        WorkItem three = activeSprintHalfDone();
+        List<WorkItem> tasksOfThree = workItems.findByParentIdOrderByRankAscIdAsc(three.getId());
+
+        ResponseEntity<JsonNode> closed = close(sprint1, lead);
+
+        assertThat(closed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode summary = closed.getBody().get("summary");
+        assertThat(summary.get("doneStories").asInt()).isEqualTo(1);
+        assertThat(summary.get("donePoints").asInt()).isEqualTo(5);
+        assertThat(summary.get("returnedStories").asInt()).isEqualTo(1);
+        assertThat(summary.get("returnedPoints").asInt()).isEqualTo(3);
+        assertThat(closed.getBody().get("plan").get("sprint").get("state").asText()).isEqualTo("CLOSED");
+        assertThat(titles(closed.getBody().get("plan").get("stories"))).containsExactly("Plan a sprint");
+
+        assertThat(reload(ready5).getState()).isEqualTo(WorkItemState.DONE);
+        assertThat(reload(ready5).getSprintId()).isEqualTo(sprint1.getId());
+        assertThat(reload(three).getState()).isEqualTo(WorkItemState.READY);
+        assertThat(reload(three).getSprintId()).isNull();
+        assertThat(reload(tasksOfThree.get(0)).getState()).isEqualTo(WorkItemState.DONE);
+        assertThat(reload(tasksOfThree.get(0)).getSprintId()).isEqualTo(sprint1.getId());
+        assertThat(reload(tasksOfThree.get(1)).getState()).isEqualTo(WorkItemState.NEW);
+        assertThat(reload(tasksOfThree.get(1)).getSprintId()).isNull();
+    }
+
+    @Test
+    void aReturnedStoryCanBePlannedAgainAndAnotherSprintCanStart() {
+        WorkItem three = activeSprintHalfDone();
+        close(sprint1, lead);
+
+        JsonNode next = call(HttpMethod.GET, sprintPath(project, sprint2), null, lead).getBody();
+        assertThat(titles(next.get("candidates"))).containsExactly("Close a sprint");
+        assertThat(plan(sprint2, three, lead).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(start(sprint2, lead).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void onlyTheActiveSprintCloses() {
+        assertConflictOnState(close(sprint1, lead));
+        activeSprintHalfDone();
+        close(sprint1, lead);
+        assertConflictOnState(close(sprint1, lead));
+    }
+
+    @Test
+    void onlyTheTeamLeadOrAnAdminClosesAndARefusalMovesNothing() {
+        WorkItem three = activeSprintHalfDone();
+
+        for (AppUser actor : List.of(dev, po, outsider)) {
+            assertThat(close(sprint1, actor).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(sprints.findById(sprint1.getId()).orElseThrow().isActive()).isTrue();
+        assertThat(reload(three).getState()).isEqualTo(WorkItemState.IN_PROGRESS);
+        assertThat(close(sprint1, admin).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void aSprintIsOnlyClosedThroughItsOwnProject() {
+        String unknown = "/api/projects/" + project.getId() + "/sprints/999999/close";
+
+        assertThat(call(HttpMethod.POST, unknown, null, dev).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(call(HttpMethod.POST, unknown, null, lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(close(otherSprint, lead).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
     // --- Step 6: security ---
 
     @Test

@@ -152,6 +152,17 @@ describe('PlanningPage', () => {
       expect(rows[1].textContent).toContain('No sprint in this release yet.');
     });
 
+    it('shows the points a closed sprint delivered (US-18)', () => {
+      service.planning.mockReturnValue(
+        of(planning(false, [{ ...r1, sprints: [{ ...sprint1, state: 'CLOSED', load: 8 }] }])),
+      );
+      const { el } = render();
+
+      expect(el.querySelector('.sprint .capacity')?.textContent?.trim()).toBe(
+        '8 of 30 pts delivered',
+      );
+    });
+
     it('shows the load of each sprint, red over the capacity, and opens its screen (US-16)', () => {
       service.planning.mockReturnValue(
         of(

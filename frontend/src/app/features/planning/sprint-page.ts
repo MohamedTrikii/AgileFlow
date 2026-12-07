@@ -25,6 +25,9 @@ import {
   isOpenForPlanning,
   SPRINT_STATE_LABELS,
   SprintPlan,
+  expectedOutcome,
+  outcomeLabel,
+  SprintOutcome,
   startBlocker,
   storiesLabel,
 } from './planning.model';
@@ -70,6 +73,15 @@ export class SprintPage implements OnInit {
   protected readonly actionError = signal<string | null>(null);
   /** A change is waiting for the server: the next one waits. */
   protected readonly busy = signal(false);
+  /** What the sprint delivered, once the team lead has closed it here (US-18). */
+  protected readonly outcome = signal<SprintOutcome | null>(null);
+  protected readonly outcomeLabel = outcomeLabel;
+
+  /** The team lead closes the active sprint. */
+  protected readonly canClose = computed(() => {
+    const plan = this.plan();
+    return !!plan && plan.canManage && plan.sprint.state === 'ACTIVE';
+  });
 
   /** The team lead changes what the sprint holds, until it starts. */
   protected readonly canPlan = computed(() => {
@@ -131,6 +143,39 @@ export class SprintPage implements OnInit {
           `${plan.sprint.name} was not started`,
         ),
       );
+  }
+
+  /**
+   * Closes the active sprint after a confirmation that gives its outcome (US-18); the stories not Done go back to
+   * the backlog. The outcome stays on the screen.
+   */
+  protected close(plan: SprintPlan): void {
+    const data: ConfirmDialogData = {
+      title: `Close ${plan.sprint.name}?`,
+      message: `${outcomeLabel(expectedOutcome(plan))} A closed sprint never changes again.`,
+      confirmLabel: 'Close sprint',
+    };
+    this.dialog
+      .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data, width: '440px' })
+      .afterClosed()
+      .pipe(filter((confirmed) => confirmed === true))
+      .subscribe(() => {
+        this.busy.set(true);
+        this.actionError.set(null);
+        this.service
+          .closeSprint(this.projectId(), Number(this.sprintId()))
+          .pipe(finalize(() => this.busy.set(false)))
+          .subscribe({
+            next: (closed) => {
+              this.plan.set(closed.plan);
+              this.outcome.set(closed.summary);
+            },
+            error: (err: unknown) => {
+              this.actionError.set(`${plan.sprint.name} was not closed: ${errorMessage(err)}`);
+              this.refresh();
+            },
+          });
+      });
   }
 
   protected add(story: WorkItem): void {

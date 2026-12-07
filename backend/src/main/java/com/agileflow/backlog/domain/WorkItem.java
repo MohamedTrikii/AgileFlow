@@ -213,6 +213,23 @@ public class WorkItem {
         }
     }
 
+    /**
+     * Sends an unfinished item of a closing sprint back to the backlog (US-18): a story to Ready, so it can be
+     * planned again, a task to New, with its story. A Done item stays in the sprint it was delivered in.
+     */
+    public void returnToBacklog() {
+        if (sprintId == null || state == WorkItemState.DONE) {
+            throw new IllegalStateException("Only an unfinished item of a sprint goes back to the backlog");
+        }
+        state = type == WorkItemType.USER_STORY ? WorkItemState.READY : WorkItemState.NEW;
+        sprintId = null;
+    }
+
+    /** Whether the item was accepted (US-22): it never changes again. */
+    public boolean isDone() {
+        return state == WorkItemState.DONE;
+    }
+
     /** Whether the item is planned in {@code sprint}. */
     public boolean isIn(Long sprint) {
         return sprintId != null && sprintId.equals(sprint);
