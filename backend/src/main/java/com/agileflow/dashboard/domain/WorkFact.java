@@ -20,8 +20,15 @@ public record WorkFact(WorkItemType type, WorkItemState state, int points, Local
         return state == WorkItemState.DONE;
     }
 
-    /** Whether it was Done by the end of {@code day}. */
-    boolean doneBy(LocalDate day) {
-        return isDone() && doneOn != null && !doneOn.isAfter(day);
+    /**
+     * Whether it was Done by the end of {@code day} of a sprint ending on {@code end}. Done after the end (a sprint
+     * closed late) or on an unknown day counts on the last day, so a sprint ends at what it delivered.
+     */
+    boolean doneBy(LocalDate day, LocalDate end) {
+        if (!isDone()) {
+            return false;
+        }
+        LocalDate counted = doneOn == null || doneOn.isAfter(end) ? end : doneOn;
+        return !counted.isAfter(day);
     }
 }

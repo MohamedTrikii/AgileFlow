@@ -16,7 +16,7 @@ how the last sprint ended. No sprint started yet: the dashboard says so.
 | Indicator | Definition |
 |---|---|
 | Progress | Done points / total points of the sprint's user stories, and Done stories / stories |
-| Burndown | For each day from the sprint's start to its end: the points of the sprint's stories not yet Done at the end of that day (a story counts as done on the day of its `doneAt`, US-22). Days after today have no value. The ideal line goes straight from the total on the first day to 0 on the last |
+| Burndown | For each day from the sprint's start to its end: the points of the sprint's stories not yet Done at the end of that day (a story counts as done on the day of its `doneAt`, US-22). Done after the end date, or on an unknown day, counts on the last day. Days after today have no value. The ideal line goes straight from the total on the first day to 0 on the last |
 | Items by state | The sprint's stories and tasks counted per board column: To do, In progress, In review, Done |
 | Late items | The sprint's stories and tasks not Done once the sprint's end date has passed (today after the end date); `0` before |
 

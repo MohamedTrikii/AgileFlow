@@ -55,7 +55,7 @@ public record SprintIndicators(
         for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
             LocalDate current = day;
             Integer remaining = day.isAfter(today) ? null
-                    : total - stories.stream().filter(story -> story.doneBy(current)).mapToInt(WorkFact::points).sum();
+                    : total - stories.stream().filter(story -> story.doneBy(current, end)).mapToInt(WorkFact::points).sum();
             long index = day.toEpochDay() - start.toEpochDay();
             double ideal = last == 0 ? 0 : Math.round(total * (last - index) * 10.0 / last) / 10.0;
             days.add(new BurndownDay(day, remaining, ideal));
