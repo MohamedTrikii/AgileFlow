@@ -327,4 +327,42 @@ class BoardApiIntegrationTest {
         assertThat(board.get("sprint").isNull()).isTrue();
         assertThat(board.get("cards")).isEmpty();
     }
+
+    @Test
+    void onlyTheAssigneeOrTheBackupMovesAnItem() {
+        for (AppUser other : List.of(lead, po, admin)) {
+            assertThat(move("forward", story, "TO_DO", other).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(move("back", task, "IN_PROGRESS", dev).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(move("forward", story, "TO_DO", outsider).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(stateOf(story)).isEqualTo("TO_DO");
+        assertThat(stateOf(task)).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    void anItemIsOnlyMovedThroughItsOwnProject() {
+        Project other = projects.saveAndFlush(new Project(project.getTeam(), new ProjectDetails(
+                "Project WEB", "WEB", null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 6, 30))));
+        String otherPath = "/api/projects/" + other.getId() + "/board/items/" + story.getId() + "/forward";
+
+        assertThat(call(HttpMethod.POST, otherPath, Map.of("from", "TO_DO"), dev).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.POST, boardPath() + "/items/999999/forward", Map.of("from", "TO_DO"), dev)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(stateOf(story)).isEqualTo("TO_DO");
+    }
+
+    @Test
+    void aMoveWithoutAReadableFromIsRefused() {
+        String path = boardPath() + "/items/" + story.getId() + "/forward";
+
+        ResponseEntity<JsonNode> missing = call(HttpMethod.POST, path, Map.of(), dev);
+        ResponseEntity<JsonNode> unknown = call(HttpMethod.POST, path, Map.of("from", "SOMEWHERE"), dev);
+
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(missing.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("from");
+        assertThat(unknown.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(unknown.getBody().get("fieldErrors").get(0).get("field").asText()).isEqualTo("from");
+        assertThat(stateOf(story)).isEqualTo("TO_DO");
+    }
 }
