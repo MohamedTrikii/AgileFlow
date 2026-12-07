@@ -19,8 +19,27 @@ AgileFlow is an Agile project management application: product backlog (epic → 
 
 Team guide (FR): [docs/guide-branches-equipe.md](docs/guide-branches-equipe.md). See [CONTRIBUTING.md](CONTRIBUTING.md) for commits, PRs and the Definition of Ready / Done.
 
+## Quick start
+Requirements: Docker Desktop (or Docker Engine + Compose v2), running.
+
+| | Windows | Linux / macOS / Git Bash |
+|---|---|---|
+| Start | `start.cmd` | `./start.sh` |
+| Stop (keeps data) | `stop.cmd` | `./stop.sh` |
+
+`start` creates `.env` from `.env.example` if it is missing, builds and starts the four services, waits until all of them are healthy (up to 5 minutes), then prints the URLs. Open http://localhost:4200 and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env`.
+
+| Option | Effect |
+|---|---|
+| `start --no-build` | Start the existing images without rebuilding them (faster) |
+| `start --db-port` | Also expose PostgreSQL on `127.0.0.1:5432` for psql, DBeaver, IntelliJ |
+| `stop --reset` | ⚠️ Also delete the database volume, i.e. **all data** (asks you to type `yes`) |
+| `--help` | Show the options of either script |
+
+Before sharing the machine or the stack, change `POSTGRES_PASSWORD`, `JWT_SECRET` (`openssl rand -base64 48`) and `ADMIN_PASSWORD` in `.env`.
+
 ## Run with Docker
-Requirements: Docker Desktop (or Docker Engine + Compose v2).
+The commands the scripts wrap, for finer control.
 
 ```bash
 cp .env.example .env            # then change POSTGRES_PASSWORD
