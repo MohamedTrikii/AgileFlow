@@ -1,5 +1,6 @@
 package com.agileflow.planning.application;
 
+import com.agileflow.backlog.api.SprintOutcomeResponse;
 import com.agileflow.backlog.application.BacklogService;
 import com.agileflow.common.error.ForbiddenException;
 import com.agileflow.common.error.NotFoundException;
@@ -8,6 +9,7 @@ import com.agileflow.planning.api.CreateReleaseRequest;
 import com.agileflow.planning.api.CreateSprintRequest;
 import com.agileflow.planning.api.PlanningResponse;
 import com.agileflow.planning.api.ReleaseResponse;
+import com.agileflow.planning.api.SprintCloseResponse;
 import com.agileflow.planning.api.SprintPlanResponse;
 import com.agileflow.planning.api.SprintResponse;
 import com.agileflow.planning.domain.Release;
@@ -157,6 +159,22 @@ public class PlanningService {
         log.info("Sprint started: id={} projectId={} load={} capacity={} by userId={}",
                 sprintId, projectId, stories.load(), sprint.getCapacity(), actor.userId());
         return sprintPlan(planning.getProject(), sprint, actor);
+    }
+
+    /**
+     * Closes the active sprint (US-18): its unfinished stories go back to Ready and their tasks to New, out of the
+     * sprint, in the same transaction; Done items stay. Answers the outcome and the closed sprint's plan.
+     */
+    @Transactional
+    public SprintCloseResponse closeSprint(Long projectId, Long sprintId, AuthenticatedUser actor) {
+        Planning planning = lockPlanningFor(projectId, actor);
+        Sprint sprint = findSprint(planning, sprintId);
+        sprint.close();
+        sprints.saveAndFlush(sprint);
+        SprintOutcomeResponse outcome = backlog.returnUnfinished(projectId, sprintId);
+        log.info("Sprint closed: id={} projectId={} donePoints={} returnedPoints={} by userId={}",
+                sprintId, projectId, outcome.donePoints(), outcome.returnedPoints(), actor.userId());
+        return new SprintCloseResponse(outcome, sprintPlan(planning.getProject(), sprint, actor));
     }
 
     private SprintPlanResponse sprintPlan(Project project, Sprint sprint, AuthenticatedUser actor) {

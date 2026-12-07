@@ -120,4 +120,36 @@ class WorkItemPlanningTest {
     void onlyATaskFollowsAStory() {
         assertThatThrownBy(story::followStory).isInstanceOf(IllegalStateException.class);
     }
+
+    // --- US-18: back to the backlog ---
+
+    @Test
+    void anUnfinishedStoryGoesBackToReadyAndItsTaskToNew() {
+        WorkItem task = task();
+        story.markReady();
+        story.planIn(SPRINT);
+        task.followStory();
+        ReflectionTestUtils.setField(story, "state", WorkItemState.IN_REVIEW);
+        ReflectionTestUtils.setField(task, "state", WorkItemState.IN_PROGRESS);
+
+        story.returnToBacklog();
+        task.returnToBacklog();
+
+        assertThat(story.getState()).isEqualTo(WorkItemState.READY);
+        assertThat(story.getSprintId()).isNull();
+        assertThat(task.getState()).isEqualTo(WorkItemState.NEW);
+        assertThat(task.getSprintId()).isNull();
+    }
+
+    @Test
+    void aDoneItemOrAnItemOutsideASprintIsNeverSentBack() {
+        assertThatThrownBy(story::returnToBacklog).isInstanceOf(IllegalStateException.class);
+        story.markReady();
+        story.planIn(SPRINT);
+        ReflectionTestUtils.setField(story, "state", WorkItemState.DONE);
+
+        assertThat(story.isDone()).isTrue();
+        assertThatThrownBy(story::returnToBacklog).isInstanceOf(IllegalStateException.class);
+        assertThat(story.getSprintId()).isEqualTo(SPRINT);
+    }
 }

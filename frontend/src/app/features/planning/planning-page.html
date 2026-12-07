@@ -77,9 +77,15 @@
                       <p class="goal">{{ s.goal }}</p>
                     }
                   </div>
-                  <span class="capacity" [class.over]="s.load > s.capacity"
-                    >{{ s.load }} / {{ s.capacity }} pts</span
-                  >
+                  @if (s.state === 'CLOSED') {
+                    <span class="capacity delivered"
+                      >{{ s.load }} of {{ s.capacity }} pts delivered</span
+                    >
+                  } @else {
+                    <span class="capacity" [class.over]="s.load > s.capacity"
+                      >{{ s.load }} / {{ s.capacity }} pts</span
+                    >
+                  }
                   <span class="state" [attr.data-state]="s.state">{{ stateLabel(s) }}</span>
                 </li>
               }

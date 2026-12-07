@@ -57,7 +57,13 @@ function plan(change: Partial<SprintPlan> = {}): SprintPlan {
 }
 
 describe('SprintPage', () => {
-  const service = { sprint: vi.fn(), planItem: vi.fn(), unplanItem: vi.fn(), startSprint: vi.fn() };
+  const service = {
+    sprint: vi.fn(),
+    planItem: vi.fn(),
+    unplanItem: vi.fn(),
+    startSprint: vi.fn(),
+    closeSprint: vi.fn(),
+  };
   const dialog = { open: vi.fn() };
 
   beforeEach(async () => {
@@ -265,6 +271,53 @@ describe('SprintPage', () => {
       fixture.detectChanges();
 
       expect(el.querySelector('.banner[role="alert"]')?.textContent).toContain('Sprint 0');
+    });
+  });
+
+  describe('close (US-18)', () => {
+    const active = plan({
+      stories: [
+        { ...story, state: 'DONE' },
+        { ...other, state: 'IN_PROGRESS' },
+      ],
+      candidates: [],
+      sprint: { ...plan().sprint, state: 'ACTIVE', load: 8 },
+    });
+    const outcome = { doneStories: 1, donePoints: 5, returnedStories: 1, returnedPoints: 3 };
+
+    it('closes the active sprint after a confirmation giving its outcome, and keeps the outcome', () => {
+      service.sprint.mockReturnValue(of(active));
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      service.closeSprint.mockReturnValue(
+        of({
+          summary: outcome,
+          plan: {
+            ...active,
+            stories: [active.stories[0]],
+            sprint: { ...active.sprint, state: 'CLOSED' },
+          },
+        }),
+      );
+      const { fixture, el } = render();
+
+      (el.querySelector('[data-action="close-sprint"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(dialog.open.mock.calls[0][1].data.message).toContain(
+        '1 story (5 points) done, 1 story (3 points) back to the backlog.',
+      );
+      expect(service.closeSprint).toHaveBeenCalledWith(7, 1);
+      expect(el.querySelector('[data-banner="outcome"]')?.textContent).toContain('Sprint closed');
+      expect(el.textContent).toContain('This sprint is closed');
+      expect(el.querySelector('[data-action="close-sprint"]')).toBeNull();
+    });
+
+    it('offers Close only to the team lead, on the active sprint', () => {
+      service.sprint.mockReturnValue(of({ ...active, canManage: false }));
+      expect(render().el.querySelector('[data-action="close-sprint"]')).toBeNull();
+
+      service.sprint.mockReturnValue(of(plan()));
+      expect(render().el.querySelector('[data-action="close-sprint"]')).toBeNull();
     });
   });
 });

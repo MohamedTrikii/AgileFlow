@@ -139,3 +139,38 @@ export function startBlocker(plan: SprintPlan): string | null {
 export function storiesLabel(count: number): string {
   return count === 1 ? '1 story' : `${count} stories`;
 }
+
+/** What a closed sprint delivered and what went back to the backlog (US-18). */
+export interface SprintOutcome {
+  readonly doneStories: number;
+  readonly donePoints: number;
+  readonly returnedStories: number;
+  readonly returnedPoints: number;
+}
+
+export interface SprintClose {
+  readonly summary: SprintOutcome;
+  readonly plan: SprintPlan;
+}
+
+/** The outcome closing the sprint now would have, counted as the server counts it (US-18). */
+export function expectedOutcome(plan: SprintPlan): SprintOutcome {
+  const done = plan.stories.filter((story) => story.state === 'DONE');
+  const returned = plan.stories.filter((story) => story.state !== 'DONE');
+  const points = (stories: readonly WorkItem[]) =>
+    stories.reduce((sum, story) => sum + (story.storyPoints ?? 0), 0);
+  return {
+    doneStories: done.length,
+    donePoints: points(done),
+    returnedStories: returned.length,
+    returnedPoints: points(returned),
+  };
+}
+
+/** "2 stories (8 points) done, 1 story (3 points) back to the backlog." */
+export function outcomeLabel(outcome: SprintOutcome): string {
+  return (
+    `${storiesLabel(outcome.doneStories)} (${outcome.donePoints} points) done, ` +
+    `${storiesLabel(outcome.returnedStories)} (${outcome.returnedPoints} points) back to the backlog.`
+  );
+}

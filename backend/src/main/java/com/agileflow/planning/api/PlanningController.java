@@ -114,6 +114,18 @@ public class PlanningController {
         return service.startSprint(projectId, sprintId, AuthenticatedUser.from(jwt));
     }
 
+    /** Closes the active sprint; its unfinished items go back to the backlog (US-18). */
+    @PostMapping("/sprints/{sprintId}/close")
+    @Operation(summary = "Close a sprint", description = "ACTIVE → CLOSED. Stories not Done go back to READY and their unfinished tasks to NEW, out of the sprint; Done items stay in it.")
+    @ApiResponse(responseCode = "200", description = "The outcome (stories and points done and returned) and the closed sprint's plan")
+    @ApiResponse(responseCode = "403", description = "Not a member of the team, or neither its team lead nor an administrator", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "No such project, or no such sprint in this project", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "The sprint is not ACTIVE", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public SprintCloseResponse closeSprint(
+            @PathVariable Long projectId, @PathVariable Long sprintId, @AuthenticationPrincipal Jwt jwt) {
+        return service.closeSprint(projectId, sprintId, AuthenticatedUser.from(jwt));
+    }
+
     /** Creates a planned sprint in a release of the project (US-15). */
     @PostMapping("/releases/{releaseId}/sprints")
     @Operation(summary = "Create a sprint", description = "Inside the release's dates, at most 4 weeks, with a capacity in story points; sprints never share a day. Starts PLANNED.")

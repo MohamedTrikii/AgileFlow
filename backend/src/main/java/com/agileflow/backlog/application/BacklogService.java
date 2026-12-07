@@ -4,6 +4,7 @@ import com.agileflow.backlog.api.AssignWorkItemRequest;
 import com.agileflow.backlog.api.BacklogResponse;
 import com.agileflow.backlog.api.CreateWorkItemRequest;
 import com.agileflow.backlog.api.PersonResponse;
+import com.agileflow.backlog.api.SprintOutcomeResponse;
 import com.agileflow.backlog.api.UpdateWorkItemRequest;
 import com.agileflow.backlog.api.WorkItemResponse;
 import com.agileflow.backlog.domain.BacklogRanking;
@@ -180,6 +181,31 @@ public class BacklogService {
         story.unplanFrom(sprintId);
         moveTasksWith(story);
         log.info("Work item unplanned: id={} sprintId={} projectId={}", itemId, sprintId, projectId);
+    }
+
+    /**
+     * Sends the unfinished items of a closing sprint back to the backlog (US-18) and counts its outcome on the
+     * stories, before they move. Done items stay in the sprint. The caller found the sprint in this project, and
+     * only this project's items are ever planned in it.
+     */
+    @Transactional
+    public SprintOutcomeResponse returnUnfinished(Long projectId, Long sprintId) {
+        List<WorkItem> items = workItems.findBySprintId(sprintId);
+        List<WorkItem> stories = items.stream().filter(item -> item.getType() == WorkItemType.USER_STORY).toList();
+        SprintOutcomeResponse outcome = new SprintOutcomeResponse(
+                (int) stories.stream().filter(WorkItem::isDone).count(),
+                points(stories.stream().filter(WorkItem::isDone).toList()),
+                (int) stories.stream().filter(story -> !story.isDone()).count(),
+                points(stories.stream().filter(story -> !story.isDone()).toList()));
+        items.stream().filter(item -> !item.isDone()).forEach(WorkItem::returnToBacklog);
+        workItems.flush();
+        log.info("Sprint items returned: sprintId={} projectId={} returnedStories={}",
+                sprintId, projectId, outcome.returnedStories());
+        return outcome;
+    }
+
+    private static int points(List<WorkItem> stories) {
+        return stories.stream().map(WorkItem::getStoryPoints).filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
     }
 
     /** The user stories of a sprint, then the project's Ready stories, each in backlog order. */
