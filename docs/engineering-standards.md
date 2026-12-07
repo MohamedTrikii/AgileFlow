@@ -38,6 +38,11 @@ Follow the loop **Analyse → Specify → Implement → Evaluate → Refine**.
 4. **Evaluate**: each acceptance criterion maps to at least one automated test. Tick a criterion in the issue only after you have verified it.
 5. **Refine**: if the spec was wrong, update the issue first, then the code.
 
+**Traceability (checked by the CI since TS-09):** each story has a spec in `docs/specs/` whose *Behaviour* table
+numbers the criteria and names their tests (`Class.method`), and a row in [docs/traceability.md](traceability.md):
+issue → spec → test classes → `Task NN` → release. `scripts/quality/check-traceability.sh` fails the PR when a
+delivered story has no spec, a spec has no row, or a named test or task does not exist.
+
 **AI-assisted code** follows the same gate: give the tool the issue and its acceptance criteria as context, and review everything it produces against them, beyond the happy path (missing cases, rules, security, unwanted assumptions). Code that "seems to work" is not validated code. The author is responsible for every line of their PR.
 
 ## Step 2 — Design (OOA / OOD)
