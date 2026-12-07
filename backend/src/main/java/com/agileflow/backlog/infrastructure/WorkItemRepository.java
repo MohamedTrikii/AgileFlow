@@ -1,6 +1,7 @@
 package com.agileflow.backlog.infrastructure;
 
 import com.agileflow.backlog.domain.WorkItem;
+import com.agileflow.backlog.domain.WorkItemState;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,9 @@ public interface WorkItemRepository extends JpaRepository<WorkItem, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select w from WorkItem w where w.id = :id and w.project.id = :projectId")
     Optional<WorkItem> lockByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
+
+    /** The tasks of a story that are not in {@code state}: those not yet Done (US-22). */
+    long countByParentIdAndStateNot(Long parentId, WorkItemState state);
 
     /** Every item planned in a sprint: its stories and their tasks (US-18). */
     List<WorkItem> findBySprintId(Long sprintId);

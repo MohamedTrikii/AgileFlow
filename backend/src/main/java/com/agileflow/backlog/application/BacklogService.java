@@ -225,16 +225,28 @@ public class BacklogService {
 
     /**
      * The stories and tasks of a sprint as board cards (US-20), in backlog order so each task follows its story;
-     * each card says whether {@code userId} may move it.
+     * each card says whether the actor may move it (US-21), how many of a story's tasks are open and whether the
+     * actor may accept it (US-22). For the board: the caller has checked that the actor sees the project.
      */
     @Transactional(readOnly = true)
-    public List<SprintItemResponse> sprintItems(Long projectId, Long sprintId, Long userId) {
-        return BacklogRanking.inBacklogOrder(workItems.findByProjectIdOrderByRankAscIdAsc(projectId)).stream()
-                .filter(item -> item.isIn(sprintId))
-                .map(item -> new SprintItemResponse(
-                        WorkItemResponse.from(item),
-                        item.getType() == WorkItemType.TASK ? item.getParentTitle() : null,
-                        item.isWorkedOnBy(userId)))
+    public List<SprintItemResponse> sprintItems(Project project, Long sprintId, AuthenticatedUser actor) {
+        List<WorkItem> items = BacklogRanking.inBacklogOrder(workItems.findByProjectIdOrderByRankAscIdAsc(project.getId()))
+                .stream().filter(item -> item.isIn(sprintId)).toList();
+        Map<Long, Long> openTasks = items.stream()
+                .filter(item -> item.getType() == WorkItemType.TASK && !item.isDone())
+                .collect(Collectors.groupingBy(WorkItem::parentId, Collectors.counting()));
+        boolean productOwner = isProductOwnerOrAdmin(project, actor);
+        return items.stream()
+                .map(item -> {
+                    long open = item.getType() == WorkItemType.USER_STORY ? openTasks.getOrDefault(item.getId(), 0L) : 0L;
+                    return new SprintItemResponse(
+                            WorkItemResponse.from(item),
+                            item.getType() == WorkItemType.TASK ? item.getParentTitle() : null,
+                            item.isWorkedOnBy(actor.userId()),
+                            open,
+                            productOwner && item.getType() == WorkItemType.USER_STORY
+                                    && item.getState() == WorkItemState.IN_REVIEW && open == 0);
+                })
                 .toList();
     }
 

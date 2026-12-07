@@ -54,7 +54,7 @@ public class BoardService {
                 project.getKey(),
                 project.getName(),
                 sprint.orElse(null),
-                sprint.map(active -> backlog.sprintItems(project.getId(), active.id(), actor.userId()))
+                sprint.map(active -> backlog.sprintItems(project, active.id(), actor))
                         .orElse(List.of()));
     }
 }
