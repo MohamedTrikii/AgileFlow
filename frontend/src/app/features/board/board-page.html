@@ -27,7 +27,7 @@
           mat-stroked-button
           type="button"
           data-action="refresh"
-          [disabled]="refreshing()"
+          [disabled]="busy()"
           (click)="refresh()"
         >
           <mat-icon>refresh</mat-icon> Refresh
@@ -42,18 +42,29 @@
       </div>
     }
 
-    <div class="board">
+    <div class="board" cdkDropListGroup>
       @for (column of columns(); track column.state) {
         <section class="column" [attr.data-column]="column.state" [attr.aria-label]="column.title">
           <h2>
             {{ column.title }} <span class="count">{{ column.cards.length }}</span>
           </h2>
-          <ul class="cards">
+          <ul
+            class="cards"
+            cdkDropList
+            cdkDropListSortingDisabled
+            [cdkDropListData]="column.state"
+            [cdkDropListEnterPredicate]="canEnter"
+            (cdkDropListDropped)="drop($event)"
+          >
             @for (card of column.cards; track card.item.id) {
               <li
                 class="card"
                 [class.task]="card.item.type === 'TASK'"
+                [class.movable]="card.canMove"
                 [attr.data-card]="card.item.id"
+                cdkDrag
+                [cdkDragData]="card"
+                [cdkDragDisabled]="!card.canMove || busy()"
               >
                 <div class="card-head">
                   <span class="type">{{ typeLabel(card.item) }}</span>
@@ -81,6 +92,40 @@
                     >
                   } @else {
                     <span class="unassigned">Unassigned</span>
+                  }
+                  @if (card.canMove) {
+                    <span class="moves">
+                      @if (moveTarget(card.item, 'back'); as target) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          data-action="back"
+                          [disabled]="busy()"
+                          [attr.aria-label]="
+                            'Move ' + card.item.title + ' back to ' + columnTitle(target)
+                          "
+                          [matTooltip]="'Back to ' + columnTitle(target)"
+                          (click)="move(card, 'back')"
+                        >
+                          <mat-icon>arrow_back</mat-icon>
+                        </button>
+                      }
+                      @if (moveTarget(card.item, 'forward'); as target) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          data-action="forward"
+                          [disabled]="busy()"
+                          [attr.aria-label]="
+                            'Move ' + card.item.title + ' to ' + columnTitle(target)
+                          "
+                          [matTooltip]="'On to ' + columnTitle(target)"
+                          (click)="move(card, 'forward')"
+                        >
+                          <mat-icon>arrow_forward</mat-icon>
+                        </button>
+                      }
+                    </span>
                   }
                 </div>
               </li>

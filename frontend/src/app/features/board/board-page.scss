@@ -160,3 +160,33 @@
   border: 1px dashed var(--af-border);
   border-radius: 10px;
 }
+
+.card.movable {
+  cursor: grab;
+}
+
+.moves {
+  display: inline-flex;
+  margin-left: auto;
+
+  button {
+    --mat-icon-button-state-layer-size: 32px;
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+  }
+}
+
+.cdk-drag-preview {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+.cdk-drop-list-receiving {
+  outline: 2px dashed var(--af-primary);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
