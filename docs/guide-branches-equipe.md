@@ -6,20 +6,24 @@ Dans les exemples, remplace `amina` par ton prénom.
 
 ```
 mohamed ─┐
-amina   ─┤   tâche finie → PR                 fin de sprint
-molka   ─┼──────────────────────► develop ─────────────────► main
-tasnime ─┘
+amina   ─┤   tâche finie → PR relue        fin de sprint
+molka   ─┼──────────────────────► develop ────────────────► main
+tasnime ─┘   1 commit « Task NN »           1 commit « Sprint N — v0.N.0 »
 ```
 
 1. Chacun travaille **seulement dans sa branche** : `mohamed`, `amina`, `molka`, `tasnime`.
 2. Une tâche finie est **mergée dans ta branche** avec son nom et son numéro : `US-03 Teams (#18)`.
 3. Tout de suite après, tu ouvres une **PR de ta branche vers `develop`**.
-4. **Un autre membre** relit et merge. Jamais l'auteur.
-5. En fin de sprint, `develop` arrive dans `main` par une branche `release/sprint-N` (section 10).
+4. **Un autre membre** relit et approuve. Jamais l'auteur.
+5. La tâche entre dans `develop` comme **un seul commit numéroté** : `Task 31 — TS-08 … (#41)`, qui explique
+   la tâche et liste ses commits d'étape (`scripts/git/integrate-task.sh`).
+6. En fin de sprint, `main` reçoit **un seul commit** : `Sprint 2 — v0.2.0`, avec le même contenu que `develop`
+   (section 10).
 
 > **Depuis le 6 décembre 2026**, l'équipe a délégué les tâches restantes à Mohamed. Il suit le même chemin
-> (`mohamed` → PR → `develop`). Comme personne d'autre ne peut relire, il merge sa propre PR, seulement
-> quand **toute la CI est verte**. Les branches `amina`, `molka` et `tasnime` restent intactes.
+> (`mohamed` → PR → `develop`). Comme personne d'autre ne peut relire, il intègre sa propre tâche, seulement
+> quand **toute la CI est verte**. Le 7 décembre 2026, l'historique de `develop` et de `main` a été réécrit
+> dans ce format (une tâche = un commit numéroté, un sprint = un commit). Les branches `amina`, `molka` et `tasnime` restent intactes.
 
 ## 2. Le board
 
@@ -100,7 +104,9 @@ Ou sur GitHub : **New pull request → base `develop` ← `amina`**. Ajoute le r
 **Le relecteur** (un autre membre) :
 1. Vérifie que la CI est verte ✅.
 2. Relit : critères d'acceptation → tests → conception → erreurs → sécurité → clean code.
-3. Choisit **Request changes**, ou **Approve** puis merge avec **« Create a merge commit »**.
+3. Choisit **Request changes**, ou **Approve** ; puis la tâche entre dans `develop` :
+   `scripts/git/integrate-task.sh <NN> "<titre>" <issue> <sprint> <pr>` puis `git push origin develop`.
+   La PR est fermée avec le lien du commit `Task NN`.
 
 **L'auteur** corrige dans sa branche, puis la PR se met à jour toute seule :
 ```bash
@@ -129,7 +135,7 @@ git push
 | Avant-dernier jour | Plus de nouvelle tâche : on finit et on merge |
 | Sprint Review | Démo de `develop` au PO |
 | Retrospective | 3 actions d'amélioration au maximum |
-| Fin du sprint | Release : `release/sprint-N` → `main`, tag, retour dans `develop` (section 10) |
+| Fin du sprint | Release : un commit `Sprint N — v0.N.0` sur `main`, tag et release GitHub (section 10) |
 
 Une tâche pas finie retourne au backlog.
 
@@ -145,22 +151,17 @@ Une tâche pas finie retourne au backlog.
 
 En cas de doute : **ne force rien, demande à Mohamed.**
 
-## 10. La release de fin de sprint (Git Flow)
+## 10. La release de fin de sprint
 
-Après la Sprint Review, Mohamed publie l'incrément du sprint N :
+Après la Sprint Review, Mohamed publie l'incrément du sprint N en **un seul commit** sur `main`. Il a
+exactement les fichiers de `develop`, son parent est le sprint précédent, et son message liste les tâches du
+sprint :
 
 ```bash
-git switch -c release/sprint-1 origin/develop     # 1. la branche de release part de develop
-git push -u origin release/sprint-1
-gh pr create --base main --head release/sprint-1 \
-  --title "Release Sprint 1 — v0.1.0"             # 2. PR vers main, avec la liste des stories
-# 3. CI verte → merge commit, puis tag sur main
-git switch main && git pull
-git tag -a v0.1.0 -m "Sprint 1"
-git push origin v0.1.0
-gh release create v0.1.0 --notes-file notes.md
-# 4. main revient dans develop, puis on supprime la branche de release
-gh pr create --base develop --head main --title "Back-merge v0.1.0 into develop"
+scripts/git/release-sprint.sh 2       # 1. construit « Sprint 2 — v0.2.0 » et le tag v0.2.0
+git log -1 main                        # 2. vérifie le message et la liste des tâches
+git push origin main v0.2.0            # 3. publie main et le tag
+gh release create v0.2.0 --verify-tag --notes-file notes.md
 ```
 
 | Sprint | Tag |
@@ -168,4 +169,4 @@ gh pr create --base develop --head main --title "Back-merge v0.1.0 into develop"
 | Sprint 1 | `v0.1.0` |
 | Sprint 2 | `v0.2.0` |
 
-Sur une branche `release/…` : seulement le document de sprint et des corrections, **jamais** une nouvelle fonctionnalité.
+Le commit de sprint ne contient que ce qui a été montré à la Sprint Review : **jamais** une nouvelle fonctionnalité de dernière minute.

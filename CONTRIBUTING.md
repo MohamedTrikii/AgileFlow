@@ -47,24 +47,34 @@ Step-by-step guide for the team (in French, with every git command): **[docs/gui
    git push
    ```
 5. As soon as the task is finished, open **a PR from your branch into `develop`** with the PR template, one `Closes #…` line per task, and another member as reviewer. Group several tasks only if they are all finished, done the same day or related, and the PR stays under 30 minutes of review (max 3 tasks). One open PR per member at a time.
-6. **Another member** (never the author) reviews the steps in the same order and merges with a **merge commit**, so every step commit stays visible on `develop`, then on `main`; the cards go to `Done`. The member branch is kept. `develop` reaches `main` once per sprint, after the Sprint Review, through a release branch approved by @MohamedTrikii (code owner of `main`).
+6. **Another member** (never the author) reviews the steps in the same order. When CI is green and the review approves, the task enters `develop` as **one numbered commit** with exactly the reviewed files:
+   ```
+   scripts/git/integrate-task.sh 31 "TS-08 End-to-end test, README and demo" 41 2 82
+   git push origin develop
+   ```
+   The commit is titled `Task NN — <label> (#issue)`; its message lists the original step commits and the trailers `Task`, `Sprint`, `Pull request`, `Refs`. The PR is then closed with a link to that commit, the issue closed and the card moved to `Done`. The member branch is kept.
 
-Never push to `main` or `develop` directly, never push to another member's branch, never force-push a shared branch, never commit secrets (`.env` stays local).
+`develop` and `main` only receive the commits built by `scripts/git/integrate-task.sh` (after an approved PR with green CI) and `scripts/git/release-sprint.sh` (after the Sprint Review). Never push to another member's branch, never force-push a shared branch, never commit secrets (`.env` stays local).
 
 ## Release at the end of a sprint
-After the Sprint Review, the increment of sprint N is released (Git Flow):
+After the Sprint Review, the increment of sprint N becomes **one commit on `main`**, `Sprint N — v0.N.0`. Its files
+are exactly those of `develop` at the end of the sprint, its parent is the previous sprint, and its message lists
+the sprint's tasks (`Sprint: N` trailer on `develop`).
 
-1. Cut `release/sprint-N` from `develop`. Only the sprint document and release fixes go on it, never a new feature.
-2. Open a PR `release/sprint-N → main` titled `Release Sprint N — vX.Y.0`, listing the issues delivered.
-3. When CI is green, merge it with a merge commit, then tag the merge commit on `main`: `vX.Y.0` (`v0.1.0` for
-   Sprint 1, `v0.2.0` for Sprint 2), with a GitHub release whose notes list the stories.
-4. Merge `main` back into `develop` (PR `main → develop`) so that both share the release commit, then delete
-   `release/sprint-N`.
+1. The sprint document (`docs/sprints/sprint-N.md`) holds the review and the retrospective, as the last task of
+   the sprint.
+2. Build the commit and the annotated tag, check them, then publish them with a GitHub release:
+   ```
+   scripts/git/release-sprint.sh 2
+   git push origin main v0.2.0
+   gh release create v0.2.0 --verify-tag --notes-file notes.md
+   ```
+3. Close the sprint milestone; items not done go back to the product backlog.
 
 ```
-develop ──► release/sprint-N ──► main (tag vX.Y.0)
-   ▲                               │
-   └────────── back-merge ─────────┘
+develop  ● Task 01 … ● Task 17 ──────────── ● Task 18 … ● Task 31
+                         │ same files                       │ same files
+main     ● initial ──── ● Sprint 1 — v0.1.0 ─────────────── ● Sprint 2 — v0.2.0
 ```
 
 ## Definition of Ready
